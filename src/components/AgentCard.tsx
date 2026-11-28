@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 
 type Ripple = { id: number; x: number; y: number }
-type Kind = 'messages' | 'calls' | 'notes'
+export type AgentKind = 'messages' | 'calls' | 'notes' | 'docs' | 'crm' | 'analytics'
 
-function Icon({ kind }: { kind: Kind }) {
+function Icon({ kind }: { kind: AgentKind }) {
   if (kind === 'calls') {
     return (
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -28,27 +28,70 @@ function Icon({ kind }: { kind: Kind }) {
           stroke="currentColor"
           strokeWidth="1.5"
         />
-        <path d="M14 3.8V8.6H19M8.2 12.2h7.6M8.2 15.6h5.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M14 3.8V8.6H19M8.5 12.4h7M8.5 15.8h4.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    )
+  }
+
+  if (kind === 'docs') {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="4.5" y="4.5" width="11.5" height="15" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path
+          d="M16 8.2h2.2a1.3 1.3 0 0 1 1.3 1.3v9.2a1.3 1.3 0 0 1-1.3 1.3H9.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path d="M7.8 9.2h5M7.8 12.4h5M7.8 15.6h3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    )
+  }
+
+  if (kind === 'crm') {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="6.5" cy="7" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <circle cx="17.5" cy="7" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <circle cx="12" cy="17.2" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path
+          d="M8.7 7h6.6M7.7 8.9l3.2 6.3M16.3 8.9l-3.2 6.3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      </svg>
+    )
+  }
+
+  if (kind === 'analytics') {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4.5 19.2h15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <path
+          d="M7.2 16V12M12 16V8.5M16.8 16V5.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
       </svg>
     )
   }
 
   return (
-    <>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="3.2" y="5.2" width="17.6" height="13.6" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M4 7.2 12 13l8-5.8" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          d="M6 16.8 4.2 19.2V7.4A1.6 1.6 0 0 1 5.8 5.8h10.2A1.6 1.6 0 0 1 17.6 7.4v6.2a1.6 1.6 0 0 1-1.6 1.6H6Z"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M5.5 16.5 3.8 19.2V6.8A1.8 1.8 0 0 1 5.6 5h12.8a1.8 1.8 0 0 1 1.8 1.8v7.9a1.8 1.8 0 0 1-1.8 1.8H5.5Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path d="M8.2 9.4h7.6M8.2 12.6h4.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
   )
 }
 
@@ -78,20 +121,28 @@ function RippleBurst({ x, y, onDone }: { x: number; y: number; onDone: () => voi
 }
 
 export function AgentCard({
+  index,
   kind,
+  channel,
   title,
   brief,
   detail,
+  features,
+  metric,
   cta,
   open,
   dimmed,
   onToggle,
   onAutomate,
 }: {
-  kind: Kind
+  index: string
+  kind: AgentKind
+  channel: string
   title: string
   brief: string
   detail: string
+  features: string[]
+  metric: string
   cta: string
   open: boolean
   dimmed: boolean
@@ -104,13 +155,14 @@ export function AgentCard({
     <motion.article
       layout
       className={open ? 'card open' : 'card'}
-      animate={{ opacity: dimmed ? 0.38 : 1 }}
+      animate={{ opacity: dimmed ? 0.36 : 1 }}
       transition={{
         layout: { type: 'spring', stiffness: 280, damping: 30 },
         opacity: { duration: 0.35 },
       }}
     >
-      <button
+      <motion.button
+        layout="position"
         type="button"
         className="card-hit"
         aria-expanded={open}
@@ -131,12 +183,31 @@ export function AgentCard({
             />
           ))}
         </AnimatePresence>
-        <span className="card-icons">
-          <Icon kind={kind} />
+
+        <span className="card-top">
+          <span className="card-meta">
+            <span className="card-index">{index}</span>
+            <span className="card-sep" aria-hidden="true" />
+            <span className="card-channel">{channel}</span>
+          </span>
+          <span className="card-head-right">
+            <span className="card-icon">
+              <Icon kind={kind} />
+            </span>
+            <span className="card-plus" aria-hidden="true">
+              <svg viewBox="0 0 16 16">
+                <path d="M8 3.2v9.6M3.2 8h9.6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+              </svg>
+            </span>
+          </span>
         </span>
-        <span className="card-title">{title}</span>
-        <span className="card-brief">{brief}</span>
-      </button>
+
+        <span className="card-body">
+          <span className="card-title">{title}</span>
+          <span className="card-brief">{brief}</span>
+        </span>
+      </motion.button>
+
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -146,17 +217,30 @@ export function AgentCard({
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
           >
-            <p>{detail}</p>
-            <motion.button
-              type="button"
-              className="card-cta"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.14, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              onClick={onAutomate}
-            >
-              {cta}
-            </motion.button>
+            <div className="card-panel-inner">
+              <p className="card-detail">{detail}</p>
+              <ul className="card-features">
+                {features.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <div className="card-footer">
+                <span className="card-metric">{metric}</span>
+                <motion.button
+                  type="button"
+                  className="card-cta"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.14, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={onAutomate}
+                >
+                  {cta}
+                  <span className="btn-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </motion.button>
+              </div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
