@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { Link } from 'react-router-dom'
+import type { AgentKind } from '../data/agents'
 
-type Ripple = { id: number; x: number; y: number }
-export type AgentKind = 'messages' | 'calls' | 'notes' | 'docs' | 'crm' | 'analytics'
+type Pulse = { id: number; x: number; y: number }
 
-function Icon({ kind }: { kind: AgentKind }) {
+export function AgentIcon({ kind }: { kind: AgentKind }) {
   if (kind === 'calls') {
     return (
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -28,7 +29,13 @@ function Icon({ kind }: { kind: AgentKind }) {
           stroke="currentColor"
           strokeWidth="1.5"
         />
-        <path d="M14 3.8V8.6H19M8.5 12.4h7M8.5 15.8h4.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <path
+          d="M14 3.8V8.6H19M8.5 12.4h7M8.5 15.8h4.8"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
       </svg>
     )
   }
@@ -44,7 +51,13 @@ function Icon({ kind }: { kind: AgentKind }) {
           strokeWidth="1.5"
           strokeLinecap="round"
         />
-        <path d="M7.8 9.2h5M7.8 12.4h5M7.8 15.6h3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <path
+          d="M7.8 9.2h5M7.8 12.4h5M7.8 15.6h3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
       </svg>
     )
   }
@@ -95,32 +108,8 @@ function Icon({ kind }: { kind: AgentKind }) {
   )
 }
 
-function RippleBurst({ x, y, onDone }: { x: number; y: number; onDone: () => void }) {
-  return (
-    <span className="ripples">
-      <motion.span
-        className="ripple-wash"
-        style={{ left: x, top: y }}
-        initial={{ scale: 0.2, opacity: 0.45 }}
-        animate={{ scale: 18, opacity: 0 }}
-        transition={{ duration: 1.05, ease: [0.16, 0.72, 0.28, 1] }}
-      />
-      {[0, 1, 2].map((index) => (
-        <motion.span
-          key={index}
-          className="ripple"
-          style={{ left: x, top: y }}
-          initial={{ scale: 0.15, opacity: 0.7 }}
-          animate={{ scale: 10 + index * 3, opacity: 0 }}
-          transition={{ duration: 0.95, delay: index * 0.07, ease: [0.15, 0.7, 0.25, 1] }}
-          onAnimationComplete={index === 2 ? onDone : undefined}
-        />
-      ))}
-    </span>
-  )
-}
-
 export function AgentCard({
+  id,
   index,
   kind,
   channel,
@@ -134,7 +123,9 @@ export function AgentCard({
   dimmed,
   onToggle,
   onAutomate,
+  onHoverChange,
 }: {
+  id: string
   index: string
   kind: AgentKind
   channel: string
@@ -148,18 +139,77 @@ export function AgentCard({
   dimmed: boolean
   onToggle: () => void
   onAutomate: () => void
+  onHoverChange?: (hovering: boolean) => void
 }) {
-  const [ripples, setRipples] = useState<Ripple[]>([])
+  const [pulse, setPulse] = useState<Pulse | null>(null)
+  const cardRef = useRef<HTMLElement | null>(null)
+  const rectRef = useRef<DOMRect | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const pendingCoordsRef = useRef<{ x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    rectRef.current = null
+  }, [open])
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
+    }
+  }, [])
+
+  const handlePointerEnter = (event: PointerEvent<HTMLElement>) => {
+    rectRef.current = event.currentTarget.getBoundingClientRect()
+    onHoverChange?.(true)
+  }
+
+  const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
+    if (!rectRef.current) {
+      rectRef.current = event.currentTarget.getBoundingClientRect()
+    }
+    const rect = rectRef.current
+    pendingCoordsRef.current = {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    }
+    if (rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null
+        const el = cardRef.current
+        const coords = pendingCoordsRef.current
+        if (el && coords) {
+          el.style.setProperty('--mx', `${coords.x}px`)
+          el.style.setProperty('--my', `${coords.y}px`)
+        }
+      })
+    }
+  }
+
+  const handlePointerLeave = () => {
+    rectRef.current = null
+    pendingCoordsRef.current = null
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+    onHoverChange?.(false)
+  }
 
   return (
     <motion.article
+      ref={cardRef}
       layout
       className={open ? 'card open' : 'card'}
-      animate={{ opacity: dimmed ? 0.36 : 1 }}
+      animate={{ opacity: dimmed ? 0.82 : 1 }}
       transition={{
         layout: { type: 'spring', stiffness: 280, damping: 30 },
-        opacity: { duration: 0.35 },
+        opacity: { duration: 0.32 },
       }}
+      onPointerMove={handlePointerMove}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
     >
       <motion.button
         layout="position"
@@ -168,20 +218,27 @@ export function AgentCard({
         aria-expanded={open}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect()
-          const id = performance.now()
-          setRipples((list) => [...list.slice(-2), { id, x: event.clientX - rect.left, y: event.clientY - rect.top }])
+          setPulse({
+            id: performance.now(),
+            x: event.clientX - rect.left,
+            y: event.clientY - rect.top,
+          })
           onToggle()
         }}
       >
         <AnimatePresence>
-          {ripples.map((ripple) => (
-            <RippleBurst
-              key={ripple.id}
-              x={ripple.x}
-              y={ripple.y}
-              onDone={() => setRipples((list) => list.filter((item) => item.id !== ripple.id))}
-            />
-          ))}
+          {pulse && (
+            <span className="card-pulse-layer" key={pulse.id} aria-hidden="true">
+              <motion.span
+                className="card-pulse-ring"
+                style={{ left: pulse.x, top: pulse.y }}
+                initial={{ scale: 0.4, opacity: 0.55 }}
+                animate={{ scale: 11, opacity: 0 }}
+                transition={{ duration: 0.62, ease: [0.16, 0.72, 0.28, 1] }}
+                onAnimationComplete={() => setPulse((current) => (current?.id === pulse.id ? null : current))}
+              />
+            </span>
+          )}
         </AnimatePresence>
 
         <span className="card-top">
@@ -192,11 +249,17 @@ export function AgentCard({
           </span>
           <span className="card-head-right">
             <span className="card-icon">
-              <Icon kind={kind} />
+              <AgentIcon kind={kind} />
             </span>
             <span className="card-plus" aria-hidden="true">
               <svg viewBox="0 0 16 16">
-                <path d="M8 3.2v9.6M3.2 8h9.6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                <path
+                  d="M8 3.2v9.6M3.2 8h9.6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
               </svg>
             </span>
           </span>
@@ -215,7 +278,7 @@ export function AgentCard({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="card-panel-inner">
               <p className="card-detail">{detail}</p>
@@ -226,19 +289,27 @@ export function AgentCard({
               </ul>
               <div className="card-footer">
                 <span className="card-metric">{metric}</span>
-                <motion.button
-                  type="button"
-                  className="card-cta"
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.14, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                  onClick={onAutomate}
-                >
-                  {cta}
-                  <span className="btn-arrow" aria-hidden="true">
-                    →
-                  </span>
-                </motion.button>
+                <div className="card-footer-actions">
+                  <Link to={`/agents/${id}`} className="card-detail-link">
+                    Подробнее
+                    <span className="btn-arrow" aria-hidden="true">
+                      →
+                    </span>
+                  </Link>
+                  <motion.button
+                    type="button"
+                    className="card-cta"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.12, duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                    onClick={onAutomate}
+                  >
+                    {cta}
+                    <span className="btn-arrow" aria-hidden="true">
+                      →
+                    </span>
+                  </motion.button>
+                </div>
               </div>
             </div>
           </motion.div>

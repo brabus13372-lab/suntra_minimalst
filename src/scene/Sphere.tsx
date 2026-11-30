@@ -1,8 +1,18 @@
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { screenCover } from '../cover'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMotionValueEvent, type MotionValue } from 'framer-motion'
 import * as THREE from 'three'
+
+const LIGHT_MIX_GLSL = /* glsl */ `
+float lightMix() {
+  float blackEdge = uCover * uResolution.y;
+  float whiteEdge = uReturn * uResolution.y;
+  float onHero = smoothstep(blackEdge - 1.5, blackEdge + 1.5, gl_FragCoord.y);
+  float onThird = 1.0 - smoothstep(whiteEdge - 1.5, whiteEdge + 1.5, gl_FragCoord.y);
+  return max(onHero, onThird);
+}
+`
 
 const POINT_VERTEX = /* glsl */ `
 uniform float uSize;
@@ -19,6 +29,27 @@ void main() {
   vec4 mv = viewMatrix * worldCenter;
   gl_Position = projectionMatrix * mv;
   gl_PointSize = max(2.0, uSize * uDpr * projectionMatrix[1][1] / max(0.2, -mv.z));
+}
+`
+
+const PULSE_VERTEX = /* glsl */ `
+attribute float aPulseAlpha;
+uniform float uSize;
+uniform float uDpr;
+varying float vFront;
+varying float vPulseAlpha;
+
+void main() {
+  vec4 worldCenter = modelMatrix * vec4(position, 1.0);
+  vec3 sphereCenter = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vec3 radial = normalize(worldCenter.xyz - sphereCenter);
+  vec3 viewDir = normalize(cameraPosition - worldCenter.xyz);
+  vFront = clamp(dot(radial, viewDir), 0.0, 1.0);
+  vPulseAlpha = aPulseAlpha;
+
+  vec4 mv = viewMatrix * worldCenter;
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = max(3.0, uSize * uDpr * projectionMatrix[1][1] / max(0.2, -mv.z));
 }
 `
 
@@ -41,14 +72,7 @@ uniform float uReturn;
 uniform vec2 uResolution;
 uniform float uOpacity;
 varying float vFront;
-
-float lightMix() {
-  float blackEdge = uCover * uResolution.y;
-  float whiteEdge = uReturn * uResolution.y;
-  float onHero = smoothstep(blackEdge - 1.5, blackEdge + 1.5, gl_FragCoord.y);
-  float onThird = 1.0 - smoothstep(whiteEdge - 1.5, whiteEdge + 1.5, gl_FragCoord.y);
-  return max(onHero, onThird);
-}
+${LIGHT_MIX_GLSL}
 
 void main() {
   vec2 uv = gl_PointCoord - vec2(0.5);
@@ -65,20 +89,39 @@ void main() {
 }
 `
 
+const PULSE_FRAGMENT = /* glsl */ `
+uniform float uCover;
+uniform float uReturn;
+uniform vec2 uResolution;
+uniform float uOpacity;
+varying float vFront;
+varying float vPulseAlpha;
+${LIGHT_MIX_GLSL}
+
+void main() {
+  vec2 uv = gl_PointCoord - vec2(0.5);
+  float dist = length(uv);
+  float core = smoothstep(0.32, 0.05, dist);
+  float halo = smoothstep(0.5, 0.14, dist) * 0.45;
+  float shape = clamp(core + halo, 0.0, 1.0);
+  if (shape < 0.02) discard;
+
+  float onLight = lightMix();
+  float front = smoothstep(0.0, 0.78, vFront);
+  vec3 ink = mix(vec3(1.0), vec3(0.0), onLight);
+  float alpha = uOpacity * vPulseAlpha * mix(0.28, 1.0, front) * shape;
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(ink, alpha);
+}
+`
+
 const LINE_FRAGMENT = /* glsl */ `
 uniform float uCover;
 uniform float uReturn;
 uniform vec2 uResolution;
 uniform float uOpacity;
 varying float vFront;
-
-float lightMix() {
-  float blackEdge = uCover * uResolution.y;
-  float whiteEdge = uReturn * uResolution.y;
-  float onHero = smoothstep(blackEdge - 1.5, blackEdge + 1.5, gl_FragCoord.y);
-  float onThird = 1.0 - smoothstep(whiteEdge - 1.5, whiteEdge + 1.5, gl_FragCoord.y);
-  return max(onHero, onThird);
-}
+${LIGHT_MIX_GLSL}
 
 void main() {
   float onLight = lightMix();
@@ -91,6 +134,20 @@ void main() {
   gl_FragColor = vec4(color, alpha);
 }
 `
+
+type NetworkEdge = {
+  a: THREE.Vector3
+  b: THREE.Vector3
+}
+
+type PulseState = {
+  edgeIndex: number
+  t: number
+  speed: number
+  reverse: boolean
+}
+
+const PULSE_COUNT = 34
 
 function smoothstep(value: number) {
   const t = THREE.MathUtils.clamp(value, 0, 1)
@@ -110,6 +167,7 @@ function buildNetwork(count: number, neighbors: number) {
 
   const seen = new Set<string>()
   const linePositions: number[] = []
+  const edges: NetworkEdge[] = []
 
   for (let i = 0; i < count; i += 1) {
     const nearest: { index: number; distance: number }[] = []
@@ -126,6 +184,7 @@ function buildNetwork(count: number, neighbors: number) {
       const key = `${a}-${b}`
       if (seen.has(key)) continue
       seen.add(key)
+      edges.push({ a: points[a], b: points[b] })
       linePositions.push(points[a].x, points[a].y, points[a].z, points[b].x, points[b].y, points[b].z)
     }
   }
@@ -142,10 +201,26 @@ function buildNetwork(count: number, neighbors: number) {
   const lineGeometry = new THREE.BufferGeometry()
   lineGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(linePositions), 3))
 
-  return { pointGeometry, lineGeometry }
+  const pulsePositions = new Float32Array(PULSE_COUNT * 3)
+  const pulseAlphas = new Float32Array(PULSE_COUNT)
+  const pulseGeometry = new THREE.BufferGeometry()
+  pulseGeometry.setAttribute('position', new THREE.BufferAttribute(pulsePositions, 3))
+  pulseGeometry.setAttribute('aPulseAlpha', new THREE.BufferAttribute(pulseAlphas, 1))
+
+  const pulses: PulseState[] = Array.from({ length: PULSE_COUNT }, (_, idx) => ({
+    edgeIndex: (idx * 17) % edges.length,
+    t: (idx * 0.29) % 1,
+    speed: 0.42 + (idx % 7) * 0.08,
+    reverse: idx % 2 === 1,
+  }))
+
+  return { pointGeometry, lineGeometry, pulseGeometry, edges, pulses }
 }
 
-function makeMaterial(points: boolean) {
+function makeMaterial(kind: 'points' | 'lines' | 'pulses') {
+  const vertexShader = kind === 'points' ? POINT_VERTEX : kind === 'pulses' ? PULSE_VERTEX : LINE_VERTEX
+  const fragmentShader = kind === 'points' ? POINT_FRAGMENT : kind === 'pulses' ? PULSE_FRAGMENT : LINE_FRAGMENT
+
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -155,28 +230,74 @@ function makeMaterial(points: boolean) {
       uReturn: { value: 0 },
       uResolution: { value: new THREE.Vector2(1, 1) },
       uOpacity: { value: 1 },
-      uSize: { value: 16 },
+      uSize: { value: kind === 'pulses' ? 28 : 16 },
       uDpr: { value: 1 },
     },
-    vertexShader: points ? POINT_VERTEX : LINE_VERTEX,
-    fragmentShader: points ? POINT_FRAGMENT : LINE_FRAGMENT,
+    vertexShader,
+    fragmentShader,
   })
 }
 
 function Network({
+  phase1,
+  phase2,
   phase1Ref,
   phase2Ref,
   mobileRef,
+  pointerRef,
+  activeAgentIndex,
+  activeAgentRef,
+  reducedMotion,
+  reducedMotionRef,
 }: {
+  phase1: MotionValue<number>
+  phase2: MotionValue<number>
   phase1Ref: { current: number }
   phase2Ref: { current: number }
   mobileRef: { current: boolean }
+  pointerRef: { current: { x: number; y: number } }
+  activeAgentIndex: number | null
+  activeAgentRef: { current: number | null }
+  reducedMotion: boolean
+  reducedMotionRef: { current: boolean }
 }) {
+  const invalidate = useThree((state) => state.invalidate)
   const group = useRef<THREE.Group>(null)
   const shadow = useRef<THREE.Mesh>(null)
-  const motion = useRef({ progress: 0, morph: 0, rotation: 0.55 })
+  const pulsesZeroedRef = useRef(false)
+  const motionState = useRef({
+    progress: phase1Ref.current,
+    morph: phase2Ref.current,
+    rotation: 0.55,
+    tiltX: 0,
+    tiltY: 0,
+    boost: activeAgentRef.current !== null ? 1 : 0,
+  })
 
-  const { pointGeometry, lineGeometry, pointMaterial, lineMaterial, shadowMaterial } = useMemo(() => {
+  useMotionValueEvent(phase1, 'change', () => {
+    if (reducedMotionRef.current) invalidate()
+  })
+  useMotionValueEvent(phase2, 'change', () => {
+    if (reducedMotionRef.current) invalidate()
+  })
+
+  useEffect(() => {
+    if (reducedMotion) {
+      invalidate()
+    }
+  }, [reducedMotion, activeAgentIndex, invalidate])
+
+  const {
+    pointGeometry,
+    lineGeometry,
+    pulseGeometry,
+    edges,
+    pulses,
+    pointMaterial,
+    lineMaterial,
+    pulseMaterial,
+    shadowMaterial,
+  } = useMemo(() => {
     const network = buildNetwork(200, 5)
     const shadowCanvas = document.createElement('canvas')
     shadowCanvas.width = 256
@@ -201,8 +322,12 @@ function Network({
     return {
       pointGeometry: network.pointGeometry,
       lineGeometry: network.lineGeometry,
-      pointMaterial: makeMaterial(true),
-      lineMaterial: makeMaterial(false),
+      pulseGeometry: network.pulseGeometry,
+      edges: network.edges,
+      pulses: network.pulses,
+      pointMaterial: makeMaterial('points'),
+      lineMaterial: makeMaterial('lines'),
+      pulseMaterial: makeMaterial('pulses'),
       shadowMaterial: shadowMat,
     }
   }, [])
@@ -211,26 +336,59 @@ function Network({
     return () => {
       pointGeometry.dispose()
       lineGeometry.dispose()
+      pulseGeometry.dispose()
       pointMaterial.dispose()
       lineMaterial.dispose()
+      pulseMaterial.dispose()
       shadowMaterial.map?.dispose()
       shadowMaterial.dispose()
     }
-  }, [lineGeometry, lineMaterial, pointGeometry, pointMaterial, shadowMaterial])
+  }, [lineGeometry, lineMaterial, pointGeometry, pointMaterial, pulseGeometry, pulseMaterial, shadowMaterial])
 
   useFrame((state, delta) => {
-    motion.current.progress = THREE.MathUtils.damp(motion.current.progress, phase1Ref.current, 8, delta)
-    motion.current.morph = THREE.MathUtils.damp(motion.current.morph, phase2Ref.current, 4.5, delta)
-    motion.current.rotation += delta * 0.16
-    const progress = motion.current.progress
-    const morph = motion.current.morph
+    if (document.hidden) return
+    const clampedDelta = Math.min(delta, 0.05)
+    const reduced = reducedMotionRef.current
+    const agentActive = activeAgentRef.current !== null ? 1 : 0
+
+    if (reduced) {
+      motionState.current.progress = phase1Ref.current
+      motionState.current.morph = phase2Ref.current
+      motionState.current.boost = agentActive
+      motionState.current.tiltX = 0
+      motionState.current.tiltY = 0
+    } else {
+      motionState.current.progress = THREE.MathUtils.damp(motionState.current.progress, phase1Ref.current, 8, clampedDelta)
+      motionState.current.morph = THREE.MathUtils.damp(motionState.current.morph, phase2Ref.current, 4.5, clampedDelta)
+      motionState.current.boost = THREE.MathUtils.damp(motionState.current.boost, agentActive, 4, clampedDelta)
+
+      const rotSpeed = 0.16 + motionState.current.boost * 0.11
+      motionState.current.rotation += clampedDelta * rotSpeed
+      motionState.current.tiltX = THREE.MathUtils.damp(
+        motionState.current.tiltX,
+        pointerRef.current.y * 0.13,
+        4.5,
+        clampedDelta,
+      )
+      motionState.current.tiltY = THREE.MathUtils.damp(
+        motionState.current.tiltY,
+        pointerRef.current.x * 0.2,
+        4.5,
+        clampedDelta,
+      )
+    }
+
+    const progress = motionState.current.progress
+    const morph = motionState.current.morph
     const move = smoothstep(Math.max(0, (progress - 0.38) / 0.62))
     const fade = smoothstep(Math.max(0, (progress - 0.42) / 0.58))
     const mobile = mobileRef.current
+
     const homeX = mobile ? 0.42 : 1.48
     const homeY = mobile ? 1.05 : 0.28
     const homeZ = mobile ? -0.2 : 0.15
     const homeScale = mobile ? 0.92 : 1.52
+
     const x = THREE.MathUtils.lerp(
       mobile ? THREE.MathUtils.lerp(0.42, 0.04, move) : THREE.MathUtils.lerp(1.48, 0.18, move),
       homeX,
@@ -251,12 +409,12 @@ function Network({
       homeScale,
       morph,
     )
-    const settled = mobile ? THREE.MathUtils.lerp(0.2, 0.12, fade) : THREE.MathUtils.lerp(1, 0.16, fade)
+    const settled = mobile ? THREE.MathUtils.lerp(0.2, 0.12, fade) : THREE.MathUtils.lerp(1, 0.17 + motionState.current.boost * 0.09, fade)
     const opacity = mobile ? THREE.MathUtils.lerp(settled, 0.28, morph) : THREE.MathUtils.lerp(settled, 1, morph)
 
     if (group.current) {
-      group.current.rotation.x = 0.32
-      group.current.rotation.y = motion.current.rotation
+      group.current.rotation.x = 0.32 + motionState.current.tiltX
+      group.current.rotation.y = motionState.current.rotation + motionState.current.tiltY
       group.current.position.set(x, y, z)
       group.current.scale.setScalar(scale)
     }
@@ -269,17 +427,58 @@ function Network({
       shadowMaterial.opacity = shadowBase * onDark * (1 - morph) + shadowBase * morph
     }
 
+    // Update travelling signal pulses along edges
+    if (reduced) {
+      if (!pulsesZeroedRef.current) {
+        const alphaAttr = pulseGeometry.getAttribute('aPulseAlpha') as THREE.BufferAttribute
+        for (let i = 0; i < pulses.length; i += 1) {
+          alphaAttr.setX(i, 0)
+        }
+        alphaAttr.needsUpdate = true
+        pulsesZeroedRef.current = true
+      }
+    } else {
+      pulsesZeroedRef.current = false
+      const posAttr = pulseGeometry.getAttribute('position') as THREE.BufferAttribute
+      const alphaAttr = pulseGeometry.getAttribute('aPulseAlpha') as THREE.BufferAttribute
+      const pulseSpeedMult = 1 + motionState.current.boost * 0.65
+
+      for (let i = 0; i < pulses.length; i += 1) {
+        const p = pulses[i]
+        p.t += clampedDelta * p.speed * pulseSpeedMult
+        if (p.t >= 1) {
+          p.t -= 1
+          p.edgeIndex = (p.edgeIndex + 13 + ((i * 7) % 19)) % edges.length
+          p.reverse = !p.reverse
+        }
+
+        const edge = edges[p.edgeIndex]
+        const u = p.reverse ? 1 - p.t : p.t
+        const px = THREE.MathUtils.lerp(edge.a.x, edge.b.x, u)
+        const py = THREE.MathUtils.lerp(edge.a.y, edge.b.y, u)
+        const pz = THREE.MathUtils.lerp(edge.a.z, edge.b.z, u)
+
+        posAttr.setXYZ(i, px, py, pz)
+        alphaAttr.setX(i, Math.sin(p.t * Math.PI))
+      }
+      posAttr.needsUpdate = true
+      alphaAttr.needsUpdate = true
+    }
+
     const dpr = state.gl.getPixelRatio()
     const resolution = state.gl.domElement
-    for (const material of [pointMaterial, lineMaterial]) {
+    for (const material of [pointMaterial, lineMaterial, pulseMaterial]) {
       material.uniforms.uCover.value = screenCover(phase1Ref.current)
       material.uniforms.uReturn.value = screenCover(phase2Ref.current)
       ;(material.uniforms.uResolution.value as THREE.Vector2).set(resolution.width, resolution.height)
       material.uniforms.uDpr.value = dpr
     }
+
     pointMaterial.uniforms.uOpacity.value = opacity
-    lineMaterial.uniforms.uOpacity.value = opacity * 0.92
+    lineMaterial.uniforms.uOpacity.value = opacity * 0.9
+    pulseMaterial.uniforms.uOpacity.value = Math.min(1, opacity * (1.15 + motionState.current.boost * 0.5))
     pointMaterial.uniforms.uSize.value = mobile ? 14 : 17.5
+    pulseMaterial.uniforms.uSize.value = mobile ? 22 : 30
   })
 
   return (
@@ -290,15 +489,36 @@ function Network({
       <group ref={group}>
         <lineSegments geometry={lineGeometry} material={lineMaterial} />
         <points geometry={pointGeometry} material={pointMaterial} />
+        <points geometry={pulseGeometry} material={pulseMaterial} />
       </group>
     </>
   )
 }
 
-export function SphereScene({ phase1, phase2 }: { phase1: MotionValue<number>; phase2: MotionValue<number> }) {
-  const phase1Ref = useRef(0)
-  const phase2Ref = useRef(0)
+export function SphereScene({
+  phase1,
+  phase2,
+  activeAgentIndex = null,
+}: {
+  phase1: MotionValue<number>
+  phase2: MotionValue<number>
+  activeAgentIndex?: number | null
+}) {
+  const [reducedMotion, setReducedMotion] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  const [contextLost, setContextLost] = useState(false)
+
+  const phase1Ref = useRef(phase1.get())
+  const phase2Ref = useRef(phase2.get())
   const mobileRef = useRef(false)
+  const pointerRef = useRef({ x: 0, y: 0 })
+  const activeAgentRef = useRef<number | null>(activeAgentIndex)
+  const reducedMotionRef = useRef(reducedMotion)
+  const contextCleanupRef = useRef<(() => void) | null>(null)
+
+  activeAgentRef.current = activeAgentIndex
+  reducedMotionRef.current = reducedMotion
 
   useMotionValueEvent(phase1, 'change', (value) => {
     phase1Ref.current = value
@@ -308,28 +528,94 @@ export function SphereScene({ phase1, phase2 }: { phase1: MotionValue<number>; p
   })
 
   useEffect(() => {
+    return () => {
+      contextCleanupRef.current?.()
+      contextCleanupRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
     phase1Ref.current = phase1.get()
     phase2Ref.current = phase2.get()
-    const query = window.matchMedia('(max-width: 800px)')
+
+    const mobileQuery = window.matchMedia('(max-width: 800px)')
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const apply = () => {
-      mobileRef.current = query.matches
+      mobileRef.current = mobileQuery.matches
+      reducedMotionRef.current = motionQuery.matches
+      setReducedMotion(motionQuery.matches)
     }
     apply()
-    query.addEventListener('change', apply)
-    return () => query.removeEventListener('change', apply)
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (mobileRef.current || reducedMotionRef.current) return
+      const nx = (event.clientX / (window.innerWidth || 1)) * 2 - 1
+      const ny = (event.clientY / (window.innerHeight || 1)) * 2 - 1
+      pointerRef.current.x = THREE.MathUtils.clamp(nx, -1, 1)
+      pointerRef.current.y = THREE.MathUtils.clamp(ny, -1, 1)
+    }
+
+    const onPointerLeave = () => {
+      pointerRef.current.x = 0
+      pointerRef.current.y = 0
+    }
+
+    mobileQuery.addEventListener('change', apply)
+    motionQuery.addEventListener('change', apply)
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    window.addEventListener('pointerleave', onPointerLeave)
+
+    return () => {
+      mobileQuery.removeEventListener('change', apply)
+      motionQuery.removeEventListener('change', apply)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerleave', onPointerLeave)
+    }
   }, [phase1, phase2])
 
   return (
-    <div className="sphere-layer">
+    <div
+      className="sphere-layer"
+      aria-hidden="true"
+      style={contextLost ? { opacity: 0, visibility: 'hidden' } : undefined}
+    >
       <Canvas
+        frameloop={reducedMotion ? 'demand' : 'always'}
         camera={{ position: [0, 0, 5.7], fov: 30 }}
         dpr={[1, 1.75]}
         gl={{ alpha: true, antialias: true, toneMapping: THREE.NoToneMapping }}
-        onCreated={({ gl }) => {
+        onCreated={({ gl, invalidate }) => {
           gl.setClearColor(0x000000, 0)
+          contextCleanupRef.current?.()
+          const canvas = gl.domElement
+          const handleContextLost = (event: Event) => {
+            event.preventDefault()
+            setContextLost(true)
+          }
+          const handleContextRestored = () => {
+            setContextLost(false)
+            invalidate()
+          }
+          canvas.addEventListener('webglcontextlost', handleContextLost, false)
+          canvas.addEventListener('webglcontextrestored', handleContextRestored, false)
+          contextCleanupRef.current = () => {
+            canvas.removeEventListener('webglcontextlost', handleContextLost, false)
+            canvas.removeEventListener('webglcontextrestored', handleContextRestored, false)
+          }
         }}
       >
-        <Network phase1Ref={phase1Ref} phase2Ref={phase2Ref} mobileRef={mobileRef} />
+        <Network
+          phase1={phase1}
+          phase2={phase2}
+          phase1Ref={phase1Ref}
+          phase2Ref={phase2Ref}
+          mobileRef={mobileRef}
+          pointerRef={pointerRef}
+          activeAgentIndex={activeAgentIndex}
+          activeAgentRef={activeAgentRef}
+          reducedMotion={reducedMotion}
+          reducedMotionRef={reducedMotionRef}
+        />
       </Canvas>
     </div>
   )

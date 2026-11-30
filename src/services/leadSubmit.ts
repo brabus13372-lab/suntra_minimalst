@@ -1,0 +1,111 @@
+export type LeadPayload = {
+  name: string
+  contact: string
+  idea: string
+  selectedAgent: string | null
+  source: string
+  file: File | null
+}
+
+export type LeadSubmitResult =
+  | { ok: true; mode: 'remote'; message: string }
+  | { ok: false; code: 'validation' | 'network' | 'unconfigured'; error: string }
+
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024 // 10 MB
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} Б`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`
+}
+
+export function buildLeadText(payload: LeadPayload): string {
+  const lines: string[] = ['Заявка с сайта Suntra', '']
+  const name = payload.name.trim()
+  const contact = payload.contact.trim()
+  const idea = payload.idea.trim()
+
+  if (name) lines.push(`Имя: ${name}`)
+  if (contact) lines.push(`Контакт: ${contact}`)
+  if (payload.selectedAgent) lines.push(`Направление: ${payload.selectedAgent}`)
+  if (idea) lines.push(`Задача: ${idea}`)
+  if (payload.file) {
+    lines.push(`Файл: ${payload.file.name} (${formatFileSize(payload.file.size)})`)
+  }
+
+  return lines.join('\n')
+}
+
+export function buildLeadMailto(email: string, payload: LeadPayload): string {
+  const subjectParts = ['Заявка с сайта Suntra']
+  if (payload.selectedAgent) subjectParts.push(payload.selectedAgent)
+  if (payload.name.trim()) subjectParts.push(payload.name.trim())
+
+  const subject = encodeURIComponent(subjectParts.join(' — '))
+  const body = encodeURIComponent(buildLeadText(payload))
+  return `mailto:${email}?subject=${subject}&body=${body}`
+}
+
+export async function submitLead(payload: LeadPayload): Promise<LeadSubmitResult> {
+  if (!payload.name.trim() || !payload.contact.trim()) {
+    return {
+      ok: false,
+      code: 'validation',
+      error: 'Заполните имя и удобный способ связи.',
+    }
+  }
+
+  if (payload.file && payload.file.size > MAX_ATTACHMENT_BYTES) {
+    return {
+      ok: false,
+      code: 'validation',
+      error: 'Файл превышает 10 МБ. Прикрепите более лёгкий документ или отправьте ссылку в описании.',
+    }
+  }
+
+  const endpoint = (import.meta.env.VITE_LEAD_ENDPOINT as string | undefined)?.trim()
+
+  if (!endpoint) {
+    return {
+      ok: false,
+      code: 'unconfigured',
+      error:
+        'Прямая отправка заявок с сайта сейчас не подключена. Отправьте готовый бриф в Telegram, по почте или скопируйте текст одним кликом.',
+    }
+  }
+
+  try {
+    const formData = new FormData()
+    formData.append('name', payload.name.trim())
+    formData.append('contact', payload.contact.trim())
+    formData.append('idea', payload.idea.trim())
+    formData.append('source', payload.source)
+    if (payload.selectedAgent) formData.append('agent', payload.selectedAgent)
+    if (payload.file) formData.append('document', payload.file)
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      body: formData,
+    })
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        code: 'network',
+        error: 'Не удалось отправить заявку на сервер. Попробуйте ещё раз или напишите нам напрямую в Telegram.',
+      }
+    }
+
+    return {
+      ok: true,
+      mode: 'remote',
+      message: 'Заявка принята. Свяжемся с вами в течение 2 часов и предложим архитектуру агента.',
+    }
+  } catch {
+    return {
+      ok: false,
+      code: 'network',
+      error: 'Ошибка соединения при отправке. Проверьте интернет или напишите нам напрямую в Telegram.',
+    }
+  }
+}

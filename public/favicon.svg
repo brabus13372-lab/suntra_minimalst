@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .mark { fill: #000000; }
+    @media (prefers-color-scheme: dark) {
+      .mark { fill: #ffffff; }
+    }
+  </style>
+  <path
+    class="mark"
+    d="M32 4 56 17.5v8.2l-9.2 5.3-8-4.6 7.8-4.5L32 13.5 17.4 21.9l29.2 16.8L56 44.1v2.4L32 60 8 46.5v-8.2l9.2-5.3 8 4.6-7.8 4.5L32 50.5l14.6-8.4L17.4 25.3 8 19.9v-2.4L32 4Z"
+  />
+</svg>

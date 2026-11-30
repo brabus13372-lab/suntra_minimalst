@@ -6,19 +6,51 @@ const METRICS = [
   { value: '100%', label: 'под ваши регламенты' },
 ]
 
-export function Hero({ color, opacity }: { color: MotionValue<string>; opacity: MotionValue<number> }) {
+export function Hero({
+  color,
+  opacity,
+  inactive,
+  onDiscuss,
+  onExploreAgents,
+}: {
+  color: MotionValue<string>
+  opacity: MotionValue<number>
+  inactive: boolean
+  onDiscuss: () => void
+  onExploreAgents: () => void
+}) {
   return (
-    <motion.section className="hero" style={{ opacity }}>
+    <motion.section
+      className="hero"
+      style={{ opacity }}
+      aria-label="Введение"
+      aria-hidden={inactive || undefined}
+      inert={inactive || undefined}
+    >
       <motion.div className="hero-inner" style={{ color }}>
-        <p className="hero-eyebrow">ИИ-агенты для бизнеса</p>
+        <p className="hero-eyebrow">
+          <span className="hero-eyebrow-dot" aria-hidden="true" />
+          ИИ-агенты для бизнеса
+        </p>
         <h1>
-          Современные решения — экономия времени.
-          <span>Suntra — современная автоматизация.</span>
+          Автономные ИИ-агенты для вашего бизнеса.
+          <span>Suntra берёт рутину на себя.</span>
         </h1>
         <p className="hero-lead">
-          Проектируем и внедряем автономных агентов под ваши процессы: они берут на себя переписку, звонки,
-          документы, CRM и отчётность — без расширения штата и потери качества.
+          Проектируем и внедряем агентов под ваши процессы: они ведут переписку, звонки, встречи, документы, CRM и
+          отчётность — без расширения штата и потери качества.
         </p>
+        <div className="hero-actions">
+          <button type="button" className="hero-btn-primary" onClick={onDiscuss}>
+            Обсудить задачу
+            <span className="btn-arrow" aria-hidden="true">
+              →
+            </span>
+          </button>
+          <button type="button" className="hero-btn-secondary" onClick={onExploreAgents}>
+            Смотреть агентов
+          </button>
+        </div>
         <div className="hero-metrics" aria-label="Ключевые показатели">
           {METRICS.map((item) => (
             <div className="hero-metric" key={item.value}>
@@ -28,10 +60,16 @@ export function Hero({ color, opacity }: { color: MotionValue<string>; opacity: 
           ))}
         </div>
       </motion.div>
-      <motion.div className="hero-cue" style={{ color }} aria-hidden="true">
-        <span className="hero-cue-line" />
+      <motion.button
+        type="button"
+        className="hero-cue"
+        style={{ color }}
+        onClick={onExploreAgents}
+        aria-label="Перейти к каталогу агентов"
+      >
+        <span className="hero-cue-line" aria-hidden="true" />
         <span>Листайте вниз</span>
-      </motion.div>
+      </motion.button>
     </motion.section>
   )
 }

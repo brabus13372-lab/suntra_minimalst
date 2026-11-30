@@ -1,0 +1,442 @@
+/* ── Adaptive Monochrome Header ───────────────────────────── */
+
+.site-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  height: var(--header-height);
+  pointer-events: none;
+}
+
+.site-header-bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1.5rem;
+  height: 100%;
+  padding: 0 clamp(20px, 3vw, 40px);
+  pointer-events: auto;
+  transition:
+    background-color 0.28s ease,
+    border-color 0.28s ease,
+    backdrop-filter 0.28s ease;
+  border-bottom: 1px solid transparent;
+}
+
+.site-header--page .site-header-bar {
+  background: var(--surface-glass-light);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: var(--line-light);
+  color: var(--black);
+}
+
+/* Dual-polarity smooth crossfade layer for Home curtains */
+.site-header--home .site-header-bar {
+  background: transparent;
+}
+
+.header-logo-link {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.header-logo-link:hover {
+  opacity: 0.72;
+}
+
+.brand-logo {
+  display: block;
+  height: 36px;
+  width: auto;
+  color: currentColor;
+  flex-shrink: 0;
+}
+
+.header-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 2.2vw, 2rem);
+}
+
+.header-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.35rem 0;
+  font-size: 0.84rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  opacity: 0.68;
+  transition: opacity 0.2s ease;
+}
+
+.header-nav-link:hover,
+.header-nav-link.active {
+  opacity: 1;
+}
+
+.header-nav-link.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: currentColor;
+}
+
+.header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.52rem 0.95rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.22s ease,
+    color 0.22s ease,
+    border-color 0.22s ease;
+}
+
+.header-cta:hover .btn-arrow {
+  transform: translateX(2.5px);
+}
+
+.site-header--light .header-cta:hover,
+.site-header--page .header-cta:hover {
+  background: var(--black);
+  color: var(--white);
+  border-color: var(--black);
+}
+
+.site-header--dark .header-cta:hover {
+  background: var(--white);
+  color: var(--black);
+  border-color: var(--white);
+}
+
+.header-burger {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 5px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.header-burger span {
+  display: block;
+  width: 16px;
+  height: 1.5px;
+  background: currentColor;
+  transition: transform 0.26s var(--ease-out-expo);
+}
+
+.header-burger.open span:first-child {
+  transform: translateY(3.25px) rotate(45deg);
+}
+
+.header-burger.open span:last-child {
+  transform: translateY(-3.25px) rotate(-45deg);
+}
+
+/* ── Full-screen Monochrome Mobile Menu ───────────────────── */
+
+.mobile-menu {
+  color-scheme: dark;
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--header-height) + 28px) 24px 32px;
+  background: var(--black);
+  color: var(--white);
+  overflow-y: auto;
+}
+
+.mobile-menu-nav {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line-dark);
+}
+
+.mobile-menu-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--line-dark);
+  font-size: clamp(1.35rem, 6vw, 1.8rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.mobile-menu-index {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--subtle);
+}
+
+.mobile-menu-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-top: 1.5rem;
+}
+
+.mobile-menu-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.9rem 1.2rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--black);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobile-menu-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+/* ── Home Section Rail (01 / 02 / 03) ─────────────────────── */
+
+.section-rail {
+  position: fixed;
+  right: clamp(16px, 2.2vw, 32px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.section-rail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 36px;
+  padding: 0.45rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.65;
+  transition: opacity 0.22s ease;
+}
+
+.section-rail-btn:hover,
+.section-rail-btn.active {
+  opacity: 1;
+}
+
+.section-rail-label {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translateX(6px);
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s var(--ease-out-expo);
+  pointer-events: none;
+}
+
+.section-rail-btn:hover .section-rail-label,
+.section-rail-btn.active .section-rail-label {
+  opacity: 0.85;
+  transform: translateX(0);
+}
+
+.section-rail-code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.section-rail-bar {
+  display: block;
+  width: 14px;
+  height: 1.5px;
+  background: currentColor;
+  transition: width 0.28s var(--ease-out-expo);
+}
+
+.section-rail-btn.active .section-rail-bar {
+  width: 28px;
+}
+
+/* ── Curtain Page Transition ──────────────────────────────── */
+
+.page-transition-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--black);
+  pointer-events: none;
+  transform-origin: bottom center;
+}
+
+/* ── Minimalist Monochrome Footer ─────────────────────────── */
+
+.site-footer {
+  color-scheme: dark;
+  background: var(--black);
+  color: var(--white);
+  border-top: 1px solid var(--line-dark);
+}
+
+.site-footer-inner {
+  width: min(var(--container-max), 100%);
+  margin: 0 auto;
+  padding: clamp(3rem, 6vw, 4.75rem) var(--gutter) 2rem;
+}
+
+.site-footer-top {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(0, 1fr));
+  gap: 2.5rem 2rem;
+  padding-bottom: 2.5rem;
+  border-bottom: 1px solid var(--line-dark);
+}
+
+.site-footer-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.site-footer-desc {
+  max-width: 34ch;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.site-footer-col h3 {
+  margin-bottom: 0.9rem;
+  color: var(--subtle);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.site-footer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  list-style: none;
+}
+
+.site-footer-links a {
+  color: var(--ink-dark-strong);
+  font-size: 0.88rem;
+  transition: color 0.18s ease;
+}
+
+.site-footer-links a:hover {
+  color: var(--white);
+}
+
+.site-footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-top: 1.5rem;
+  color: var(--subtle);
+  font-size: 0.78rem;
+}
+
+.site-footer-legal {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.site-footer-legal a:hover {
+  color: var(--white);
+}
+
+@media (max-width: 860px) {
+  .site-header-bar {
+    grid-template-columns: auto 1fr;
+  }
+
+  .header-nav,
+  .header-cta {
+    display: none;
+  }
+
+  .header-actions {
+    justify-content: flex-end;
+  }
+
+  .header-burger {
+    display: inline-flex;
+  }
+
+  .brand-logo {
+    height: 28px;
+    width: auto;
+  }
+
+  .section-rail {
+    display: none;
+  }
+
+  .site-footer-top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .site-footer-top {
+    grid-template-columns: 1fr;
+  }
+}

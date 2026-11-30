@@ -1,0 +1,543 @@
+/* ── AgentSandbox (Interactive Monochrome Terminal + UI) ──── */
+
+.sandbox {
+  color-scheme: dark;
+  border: 1px solid var(--line-dark);
+  border-radius: 16px;
+  background: var(--surface-dark);
+  color: var(--white);
+  overflow: hidden;
+}
+
+.sandbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  padding: 0.95rem 1.25rem;
+  border-bottom: 1px solid var(--line-dark);
+  background: var(--surface-dark-bar);
+}
+
+.sandbox-bar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.sandbox-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+.sandbox-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--white);
+}
+
+.sandbox-dot.running {
+  animation: sandboxPulse 1s ease-in-out infinite;
+}
+
+@keyframes sandboxPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.sandbox-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sandbox-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0.36rem 0.78rem;
+  border: 1px solid var(--line-dark);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.sandbox-tab:hover {
+  border-color: var(--line-dark-hover);
+  color: var(--white);
+}
+
+.sandbox-tab.active {
+  background: var(--white);
+  border-color: var(--white);
+  color: var(--black);
+}
+
+.sandbox-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sandbox-latency {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--subtle);
+}
+
+.sandbox-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0.36rem 0.78rem;
+  border: 1px solid var(--line-dark-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--white);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.sandbox-replay:hover {
+  border-color: var(--white);
+  background: var(--surface-dark-tint-hover);
+}
+
+.sandbox-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+}
+
+.sandbox-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.35rem;
+  border-right: 1px solid var(--line-dark);
+  min-height: 330px;
+}
+
+.sandbox-pane-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+.sandbox-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sandbox-msg {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line-dark);
+  border-radius: 11px;
+  background: var(--surface-dark-input);
+}
+
+.sandbox-msg--agent {
+  border-color: var(--line-dark-hover);
+  background: var(--surface-dark-tint-hover);
+}
+
+.sandbox-msg--system {
+  border-style: dashed;
+  background: transparent;
+}
+
+.sandbox-msg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  color: var(--subtle);
+}
+
+.sandbox-msg--agent .sandbox-msg-author {
+  color: var(--white);
+}
+
+.sandbox-msg-text {
+  color: var(--ink-dark-strong);
+  font-size: 0.88rem;
+  line-height: 1.52;
+}
+
+.sandbox-inspector {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.35rem;
+  background: var(--surface-dark-panel);
+}
+
+.sandbox-output-title {
+  margin-top: 0.35rem;
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.sandbox-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+}
+
+.sandbox-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  padding: 0.62rem 0.8rem;
+  border: 1px solid var(--line-dark-subtle);
+  border-radius: 9px;
+  background: var(--surface-dark-input);
+}
+
+.sandbox-field.highlight {
+  border-color: var(--line-dark-hover);
+  background: var(--surface-dark-tint-hover);
+}
+
+.sandbox-field-key {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--subtle);
+}
+
+.sandbox-field-val {
+  font-size: 0.84rem;
+  color: var(--white);
+  line-height: 1.4;
+}
+
+.sandbox-logs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line-dark);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.sandbox-log-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── ROI Calculator ───────────────────────────────────────── */
+
+.roi-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.roi-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: clamp(1.35rem, 2.5vw, 2rem);
+  border: 1px solid var(--line-light);
+  border-radius: 16px;
+  background: var(--white);
+}
+
+.roi-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.roi-preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--line-light);
+  border-radius: 10px;
+  background: var(--surface-light);
+  color: var(--black);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.roi-preset-btn:hover {
+  border-color: var(--black);
+}
+
+.roi-preset-btn.active {
+  background: var(--black);
+  border-color: var(--black);
+  color: var(--white);
+}
+
+.roi-preset-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.roi-preset-sub {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  opacity: 0.68;
+}
+
+.roi-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.roi-slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.roi-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.roi-slider-label {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--black);
+}
+
+.roi-slider-val {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.roi-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.roi-range:focus-visible {
+  outline: 2px solid var(--black);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.roi-range::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line-light-track);
+}
+
+.roi-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: var(--black);
+  border: 2px solid var(--white);
+  box-shadow: 0 0 0 1px var(--black);
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.roi-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.roi-range::-moz-range-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line-light-track);
+}
+
+.roi-range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--black);
+  border: 2px solid var(--white);
+  box-shadow: 0 0 0 1px var(--black);
+  cursor: pointer;
+}
+
+.roi-range-bounds {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--subtle-light);
+}
+
+.roi-result {
+  color-scheme: dark;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: clamp(1.5rem, 2.6vw, 2.2rem);
+  border-radius: 16px;
+  background: var(--black);
+  color: var(--white);
+}
+
+.roi-hero-figure {
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--line-dark);
+}
+
+.roi-hero-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--subtle);
+}
+
+.roi-hero-num {
+  margin-top: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+.roi-hero-annual {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.roi-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.roi-metric-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--line-dark);
+  border-radius: 11px;
+  background: var(--surface-dark-tint);
+}
+
+.roi-metric-box-label {
+  font-size: 0.76rem;
+  color: var(--subtle);
+}
+
+.roi-metric-box-val {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.roi-metric-box-sub {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.roi-disclaimer {
+  color: var(--subtle);
+  font-size: 0.75rem;
+  line-height: 1.48;
+}
+
+.roi-cta-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+@media (pointer: coarse) {
+  .sandbox-tab,
+  .sandbox-replay {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 920px) {
+  .sandbox-grid,
+  .roi-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sandbox-stream {
+    border-right: 0;
+    border-bottom: 1px solid var(--line-dark);
+    min-height: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .sandbox-log-line {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+}
+
+@media (max-width: 560px) {
+  .roi-presets,
+  .roi-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,74 @@
+:root {
+  color-scheme: light;
+
+  /* Polarity & Surfaces */
+  --black: #000000;
+  --white: #ffffff;
+  --surface-dark: #0b0b0b;
+  --surface-dark-bar: #070707;
+  --surface-dark-panel: #080808;
+  --surface-dark-elevated: #0d0d0d;
+  --surface-dark-card: rgba(9, 9, 9, 0.92);
+  --surface-dark-card-hover: rgba(15, 15, 15, 0.96);
+  --surface-dark-input: rgba(255, 255, 255, 0.025);
+  --surface-dark-input-focus: rgba(255, 255, 255, 0.05);
+  --surface-dark-tint: rgba(255, 255, 255, 0.04);
+  --surface-dark-tint-hover: rgba(255, 255, 255, 0.08);
+  --surface-dark-tint-strong: rgba(255, 255, 255, 0.12);
+  --surface-dark-spotlight: rgba(255, 255, 255, 0.085);
+  --surface-light: #f6f6f6;
+  --surface-light-hover: rgba(0, 0, 0, 0.04);
+  --surface-glass-light: rgba(255, 255, 255, 0.86);
+  --silver: #c8c8c8;
+
+  /* Interactive Hover */
+  --btn-dark-hover: #1d1d1d;
+  --btn-light-hover: #e8e8e8;
+
+  /* Ink on Dark (WCAG AA >= 4.5:1 on #0d0d0d) */
+  --ink-dark-strong: rgba(255, 255, 255, 0.88);
+  --ink-dark-soft: rgba(255, 255, 255, 0.78);
+  --muted: rgba(255, 255, 255, 0.64);
+  --subtle: rgba(255, 255, 255, 0.58);
+  --placeholder-dark: rgba(255, 255, 255, 0.54);
+  --line-dark-subtle: rgba(255, 255, 255, 0.1);
+  --line-dark: rgba(255, 255, 255, 0.14);
+  --line-dark-strong: rgba(255, 255, 255, 0.24);
+  --line-dark-hover: rgba(255, 255, 255, 0.38);
+  --line-dark-active: rgba(255, 255, 255, 0.86);
+  --ring-dark-pulse: rgba(255, 255, 255, 0.55);
+
+  /* Ink on Light (WCAG AA >= 4.5:1 on #f6f6f6) */
+  --muted-light: rgba(0, 0, 0, 0.64);
+  --subtle-light: rgba(0, 0, 0, 0.58);
+  --line-light: rgba(0, 0, 0, 0.13);
+  --line-light-track: rgba(0, 0, 0, 0.18);
+  --line-light-hover: rgba(0, 0, 0, 0.34);
+
+  /* Shadows */
+  --shadow-card-light: 0 18px 40px rgba(0, 0, 0, 0.06);
+  --shadow-plaque: 0 24px 64px rgba(0, 0, 0, 0.14);
+  --shadow-card-dark-hover: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --shadow-card-dark-open:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 44px rgba(0, 0, 0, 0.55);
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Layout & Motion */
+  --header-height: 68px;
+  --container-max: 1160px;
+  --gutter: clamp(20px, 7vw, 96px);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color: var(--black);
+  background: var(--white);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
