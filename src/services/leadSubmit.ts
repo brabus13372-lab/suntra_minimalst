@@ -5,6 +5,8 @@ export type LeadPayload = {
   selectedAgent: string | null
   source: string
   file: File | null
+  architectureBrief?: string
+  architectureJson?: string
 }
 
 export type LeadSubmitResult =
@@ -31,6 +33,9 @@ export function buildLeadText(payload: LeadPayload): string {
   if (idea) lines.push(`Задача: ${idea}`)
   if (payload.file) {
     lines.push(`Файл: ${payload.file.name} (${formatFileSize(payload.file.size)})`)
+  }
+  if (payload.architectureBrief?.trim()) {
+    lines.push('', payload.architectureBrief.trim())
   }
 
   return lines.join('\n')
@@ -82,6 +87,12 @@ export async function submitLead(payload: LeadPayload): Promise<LeadSubmitResult
     formData.append('source', payload.source)
     if (payload.selectedAgent) formData.append('agent', payload.selectedAgent)
     if (payload.file) formData.append('document', payload.file)
+    if (payload.architectureBrief?.trim()) {
+      formData.append('architecture_brief', payload.architectureBrief.trim())
+    }
+    if (payload.architectureJson?.trim()) {
+      formData.append('architecture_json', payload.architectureJson.trim())
+    }
 
     const response = await fetch(endpoint, {
       method: 'POST',

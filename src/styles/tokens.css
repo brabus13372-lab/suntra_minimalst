@@ -4,6 +4,10 @@
   /* Polarity & Surfaces */
   --black: #000000;
   --white: #ffffff;
+  --surface-constructor: #050505;
+  --surface-constructor-elevated: #0a0a0a;
+  --surface-constructor-panel: #0c0c0c;
+  --surface-glass-dark: rgba(5, 5, 5, 0.84);
   --surface-dark: #0b0b0b;
   --surface-dark-bar: #070707;
   --surface-dark-panel: #080808;

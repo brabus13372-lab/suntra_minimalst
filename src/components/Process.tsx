@@ -66,7 +66,7 @@ export function Process({
         </div>
 
         <nav className="home-bottom-bar" aria-label="Разделы сайта">
-          <Link to="/agents">Агенты</Link>
+          <Link to="/constructor">Конструктор</Link>
           <span className="home-bottom-sep" aria-hidden="true">
             ·
           </span>

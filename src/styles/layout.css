@@ -34,6 +34,15 @@
   color: var(--black);
 }
 
+.site-header--page-dark .site-header-bar {
+  color-scheme: dark;
+  background: var(--surface-glass-dark);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: var(--line-dark);
+  color: var(--white);
+}
+
 /* Dual-polarity smooth crossfade layer for Home curtains */
 .site-header--home .site-header-bar {
   background: transparent;

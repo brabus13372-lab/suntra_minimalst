@@ -1,13 +1,15 @@
 import { Suspense, lazy } from 'react'
 import { AnimatePresence, MotionConfig } from 'framer-motion'
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { Header } from './components/layout/Header'
 import { PageTransition } from './components/layout/PageTransition'
 import { HomeChromeProvider } from './context/HomeChromeContext'
+import { isPresetId } from './data/constructor'
 
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })))
-const AgentsPage = lazy(() => import('./pages/AgentsPage').then((m) => ({ default: m.AgentsPage })))
-const AgentDetailPage = lazy(() => import('./pages/AgentDetailPage').then((m) => ({ default: m.AgentDetailPage })))
+const ConstructorPage = lazy(() =>
+  import('./pages/ConstructorPage').then((m) => ({ default: m.ConstructorPage })),
+)
 const CasesPage = lazy(() => import('./pages/CasesPage').then((m) => ({ default: m.CasesPage })))
 const CaseDetailPage = lazy(() => import('./pages/CaseDetailPage').then((m) => ({ default: m.CaseDetailPage })))
 const ProcessSecurityPage = lazy(() =>
@@ -17,6 +19,12 @@ const RoiPage = lazy(() => import('./pages/RoiPage').then((m) => ({ default: m.R
 const AboutContactPage = lazy(() => import('./pages/AboutContactPage').then((m) => ({ default: m.AboutContactPage })))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
+
+function AgentPresetRedirect() {
+  const { id } = useParams()
+  const target = isPresetId(id) ? `/constructor?preset=${encodeURIComponent(id)}` : '/constructor'
+  return <Navigate to={target} replace />
+}
 
 function AnimatedRoutes() {
   const location = useLocation()
@@ -34,21 +42,15 @@ function AnimatedRoutes() {
             }
           />
           <Route
-            path="/agents"
+            path="/constructor"
             element={
-              <PageTransition title="Агенты — Suntra">
-                <AgentsPage />
+              <PageTransition title="Конструктор агента — Suntra">
+                <ConstructorPage />
               </PageTransition>
             }
           />
-          <Route
-            path="/agents/:id"
-            element={
-              <PageTransition>
-                <AgentDetailPage />
-              </PageTransition>
-            }
-          />
+          <Route path="/agents" element={<Navigate to="/constructor" replace />} />
+          <Route path="/agents/:id" element={<AgentPresetRedirect />} />
           <Route
             path="/cases"
             element={

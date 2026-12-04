@@ -245,8 +245,9 @@ function Network({
   phase2Ref,
   mobileRef,
   pointerRef,
-  activeAgentIndex,
-  activeAgentRef,
+  portalHovered,
+  portalHoveredRef,
+  portalDiveRef,
   reducedMotion,
   reducedMotionRef,
 }: {
@@ -256,8 +257,9 @@ function Network({
   phase2Ref: { current: number }
   mobileRef: { current: boolean }
   pointerRef: { current: { x: number; y: number } }
-  activeAgentIndex: number | null
-  activeAgentRef: { current: number | null }
+  portalHovered: boolean
+  portalHoveredRef: { current: boolean }
+  portalDiveRef: { current: boolean }
   reducedMotion: boolean
   reducedMotionRef: { current: boolean }
 }) {
@@ -271,7 +273,8 @@ function Network({
     rotation: 0.55,
     tiltX: 0,
     tiltY: 0,
-    boost: activeAgentRef.current !== null ? 1 : 0,
+    boost: portalHoveredRef.current ? 1 : 0,
+    dive: 0,
   })
 
   useMotionValueEvent(phase1, 'change', () => {
@@ -285,7 +288,7 @@ function Network({
     if (reducedMotion) {
       invalidate()
     }
-  }, [reducedMotion, activeAgentIndex, invalidate])
+  }, [reducedMotion, portalHovered, invalidate])
 
   const {
     pointGeometry,
@@ -349,30 +352,40 @@ function Network({
     if (document.hidden) return
     const clampedDelta = Math.min(delta, 0.05)
     const reduced = reducedMotionRef.current
-    const agentActive = activeAgentRef.current !== null ? 1 : 0
+    const hoveredTarget = portalHoveredRef.current ? 1 : 0
+    const isDiving = portalDiveRef.current
 
     if (reduced) {
       motionState.current.progress = phase1Ref.current
       motionState.current.morph = phase2Ref.current
-      motionState.current.boost = agentActive
+      motionState.current.boost = hoveredTarget
+      motionState.current.dive = 0
       motionState.current.tiltX = 0
       motionState.current.tiltY = 0
     } else {
       motionState.current.progress = THREE.MathUtils.damp(motionState.current.progress, phase1Ref.current, 8, clampedDelta)
       motionState.current.morph = THREE.MathUtils.damp(motionState.current.morph, phase2Ref.current, 4.5, clampedDelta)
-      motionState.current.boost = THREE.MathUtils.damp(motionState.current.boost, agentActive, 4, clampedDelta)
+      motionState.current.boost = THREE.MathUtils.damp(motionState.current.boost, hoveredTarget, 5.2, clampedDelta)
 
-      const rotSpeed = 0.16 + motionState.current.boost * 0.11
+      if (isDiving) {
+        motionState.current.dive = Math.min(1, motionState.current.dive + clampedDelta / 0.68)
+      } else if (motionState.current.dive > 0) {
+        motionState.current.dive = THREE.MathUtils.damp(motionState.current.dive, 0, 6, clampedDelta)
+      }
+
+      const diveVal = motionState.current.dive
+      const rotSpeed = 0.16 + motionState.current.boost * 0.34 + diveVal * diveVal * 2.4
       motionState.current.rotation += clampedDelta * rotSpeed
+      const pointerDamp = isDiving ? 0 : 1
       motionState.current.tiltX = THREE.MathUtils.damp(
         motionState.current.tiltX,
-        pointerRef.current.y * 0.13,
+        pointerRef.current.y * 0.13 * pointerDamp,
         4.5,
         clampedDelta,
       )
       motionState.current.tiltY = THREE.MathUtils.damp(
         motionState.current.tiltY,
-        pointerRef.current.x * 0.2,
+        pointerRef.current.x * 0.2 * pointerDamp,
         4.5,
         clampedDelta,
       )
@@ -380,6 +393,9 @@ function Network({
 
     const progress = motionState.current.progress
     const morph = motionState.current.morph
+    const boost = motionState.current.boost
+    const dive = motionState.current.dive
+    const diveEase = Math.pow(dive, 2.15)
     const move = smoothstep(Math.max(0, (progress - 0.38) / 0.62))
     const fade = smoothstep(Math.max(0, (progress - 0.42) / 0.58))
     const mobile = mobileRef.current
@@ -389,28 +405,46 @@ function Network({
     const homeZ = mobile ? -0.2 : 0.15
     const homeScale = mobile ? 0.92 : 1.52
 
-    const x = THREE.MathUtils.lerp(
-      mobile ? THREE.MathUtils.lerp(0.42, 0.04, move) : THREE.MathUtils.lerp(1.48, 0.18, move),
+    // Screen 2: centered prominent sphere with subtle hover pull & dramatic dive through camera
+    const screen2ZBase = mobile ? -0.68 : -0.52
+    const screen2ScaleBase = mobile ? 1.38 : 2.12
+    const portalPullZ = boost * 0.42 * (1 - morph) * move
+    const portalPullScale = boost * 0.14 * (1 - morph) * move
+
+    const baseX = THREE.MathUtils.lerp(
+      mobile ? THREE.MathUtils.lerp(0.42, 0, move) : THREE.MathUtils.lerp(1.48, 0, move),
       homeX,
       morph,
     )
-    const y = THREE.MathUtils.lerp(
-      mobile ? THREE.MathUtils.lerp(1.05, 0.08, move) : THREE.MathUtils.lerp(0.28, 0.02, move),
+    const baseY = THREE.MathUtils.lerp(
+      mobile ? THREE.MathUtils.lerp(1.05, 0, move) : THREE.MathUtils.lerp(0.28, 0, move),
       homeY,
       morph,
     )
-    const z = THREE.MathUtils.lerp(
-      mobile ? THREE.MathUtils.lerp(-0.2, -1.15, move) : THREE.MathUtils.lerp(0.15, -1.45, move),
-      homeZ,
-      morph,
-    )
-    const scale = THREE.MathUtils.lerp(
-      mobile ? THREE.MathUtils.lerp(0.92, 1.32, move) : THREE.MathUtils.lerp(1.52, 2.05, move),
-      homeScale,
-      morph,
-    )
-    const settled = mobile ? THREE.MathUtils.lerp(0.2, 0.12, fade) : THREE.MathUtils.lerp(1, 0.17 + motionState.current.boost * 0.09, fade)
-    const opacity = mobile ? THREE.MathUtils.lerp(settled, 0.28, morph) : THREE.MathUtils.lerp(settled, 1, morph)
+    const baseZ =
+      THREE.MathUtils.lerp(
+        mobile ? THREE.MathUtils.lerp(-0.2, screen2ZBase, move) : THREE.MathUtils.lerp(0.15, screen2ZBase, move),
+        homeZ,
+        morph,
+      ) + portalPullZ
+    const baseScale =
+      THREE.MathUtils.lerp(
+        mobile
+          ? THREE.MathUtils.lerp(0.92, screen2ScaleBase, move)
+          : THREE.MathUtils.lerp(1.52, screen2ScaleBase, move),
+        homeScale,
+        morph,
+      ) + portalPullScale
+
+    const x = THREE.MathUtils.lerp(baseX, 0, diveEase)
+    const y = THREE.MathUtils.lerp(baseY, 0, diveEase)
+    const z = THREE.MathUtils.lerp(baseZ, 5.25, diveEase)
+    const scale = THREE.MathUtils.lerp(baseScale, mobile ? 4.4 : 5.9, diveEase)
+
+    const portalOpacity = mobile ? 0.52 + boost * 0.28 : 0.72 + boost * 0.24
+    const settled = mobile ? THREE.MathUtils.lerp(0.2, portalOpacity, fade) : THREE.MathUtils.lerp(1, portalOpacity, fade)
+    const diveFade = dive > 0.72 ? 1 - smoothstep((dive - 0.72) / 0.28) : 1
+    const opacity = (mobile ? THREE.MathUtils.lerp(settled, 0.28, morph) : THREE.MathUtils.lerp(settled, 1, morph)) * diveFade
 
     if (group.current) {
       group.current.rotation.x = 0.32 + motionState.current.tiltX
@@ -424,7 +458,7 @@ function Network({
       shadow.current.scale.set(1.85 * scale, 0.34 * scale, 1)
       const shadowBase = mobile ? 0.12 : 0.8
       const onDark = 1 - smoothstep(progress / 0.6)
-      shadowMaterial.opacity = shadowBase * onDark * (1 - morph) + shadowBase * morph
+      shadowMaterial.opacity = (shadowBase * onDark * (1 - morph) + shadowBase * morph) * (1 - dive)
     }
 
     // Update travelling signal pulses along edges
@@ -441,7 +475,7 @@ function Network({
       pulsesZeroedRef.current = false
       const posAttr = pulseGeometry.getAttribute('position') as THREE.BufferAttribute
       const alphaAttr = pulseGeometry.getAttribute('aPulseAlpha') as THREE.BufferAttribute
-      const pulseSpeedMult = 1 + motionState.current.boost * 0.65
+      const pulseSpeedMult = 1 + boost * 1.15 + dive * 2.8
 
       for (let i = 0; i < pulses.length; i += 1) {
         const p = pulses[i]
@@ -476,9 +510,9 @@ function Network({
 
     pointMaterial.uniforms.uOpacity.value = opacity
     lineMaterial.uniforms.uOpacity.value = opacity * 0.9
-    pulseMaterial.uniforms.uOpacity.value = Math.min(1, opacity * (1.15 + motionState.current.boost * 0.5))
-    pointMaterial.uniforms.uSize.value = mobile ? 14 : 17.5
-    pulseMaterial.uniforms.uSize.value = mobile ? 22 : 30
+    pulseMaterial.uniforms.uOpacity.value = Math.min(1, opacity * (1.2 + boost * 0.65 + dive * 0.5))
+    pointMaterial.uniforms.uSize.value = (mobile ? 14 : 17.5) * (1 + boost * 0.08)
+    pulseMaterial.uniforms.uSize.value = (mobile ? 24 : 32) * (1 + boost * 0.25 + dive * 0.35)
   })
 
   return (
@@ -498,11 +532,13 @@ function Network({
 export function SphereScene({
   phase1,
   phase2,
-  activeAgentIndex = null,
+  portalHovered = false,
+  portalDive = false,
 }: {
   phase1: MotionValue<number>
   phase2: MotionValue<number>
-  activeAgentIndex?: number | null
+  portalHovered?: boolean
+  portalDive?: boolean
 }) {
   const [reducedMotion, setReducedMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -513,11 +549,13 @@ export function SphereScene({
   const phase2Ref = useRef(phase2.get())
   const mobileRef = useRef(false)
   const pointerRef = useRef({ x: 0, y: 0 })
-  const activeAgentRef = useRef<number | null>(activeAgentIndex)
+  const portalHoveredRef = useRef(portalHovered)
+  const portalDiveRef = useRef(portalDive)
   const reducedMotionRef = useRef(reducedMotion)
   const contextCleanupRef = useRef<(() => void) | null>(null)
 
-  activeAgentRef.current = activeAgentIndex
+  portalHoveredRef.current = portalHovered
+  portalDiveRef.current = portalDive
   reducedMotionRef.current = reducedMotion
 
   useMotionValueEvent(phase1, 'change', (value) => {
@@ -611,8 +649,9 @@ export function SphereScene({
           phase2Ref={phase2Ref}
           mobileRef={mobileRef}
           pointerRef={pointerRef}
-          activeAgentIndex={activeAgentIndex}
-          activeAgentRef={activeAgentRef}
+          portalHovered={portalHovered}
+          portalHoveredRef={portalHoveredRef}
+          portalDiveRef={portalDiveRef}
           reducedMotion={reducedMotion}
           reducedMotionRef={reducedMotionRef}
         />

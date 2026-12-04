@@ -14,8 +14,8 @@ export function NotFoundPage() {
           <p className="page-eyebrow">Ошибка 404</p>
           <h1 className="page-title">Страница не найдена</h1>
           <p className="page-lead">
-            Запрошенный маршрут не существует или был перемещён. Вернитесь на главную страницу или откройте каталог
-            решений Suntra.
+            Запрошенный маршрут не существует или был перемещён. Вернитесь на главную страницу или откройте конструктор
+            агента Suntra.
           </p>
           <div className="page-actions">
             <Link to="/" className="btn-dark">
@@ -24,8 +24,8 @@ export function NotFoundPage() {
                 →
               </span>
             </Link>
-            <Link to="/agents" className="btn-ghost-light">
-              Каталог агентов
+            <Link to="/constructor" className="btn-ghost-light">
+              Конструктор агента
             </Link>
           </div>
         </div>

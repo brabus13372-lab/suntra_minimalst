@@ -23,7 +23,7 @@ export const SITE = {
 } as const
 
 export const NAV_ITEMS: NavItem[] = [
-  { index: '01', label: 'Агенты', to: '/agents' },
+  { index: '01', label: 'Конструктор', to: '/constructor' },
   { index: '02', label: 'Кейсы', to: '/cases' },
   { index: '03', label: 'Процесс', to: '/process' },
   { index: '04', label: 'ROI', to: '/roi' },
@@ -32,6 +32,6 @@ export const NAV_ITEMS: NavItem[] = [
 
 export const HOME_SECTIONS = [
   { index: 0, code: '01', label: 'Введение' },
-  { index: 1, code: '02', label: 'Агенты' },
+  { index: 1, code: '02', label: 'Конструктор' },
   { index: 2, code: '03', label: 'Запуск' },
 ] as const

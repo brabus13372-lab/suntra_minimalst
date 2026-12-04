@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { AGENTS } from '../../data/agents'
+import { CONSTRUCTOR_PRESETS } from '../../data/constructor'
 import { NAV_ITEMS, SITE } from '../../data/site'
 import { BrandLogo } from './BrandLogo'
 
@@ -30,11 +30,11 @@ export function Footer() {
           </div>
 
           <div className="site-footer-col">
-            <h3>Агенты</h3>
+            <h3>Пресеты конструктора</h3>
             <ul className="site-footer-links">
-              {AGENTS.map((agent) => (
-                <li key={agent.id}>
-                  <Link to={`/agents/${agent.id}`}>{agent.title}</Link>
+              {CONSTRUCTOR_PRESETS.map((preset) => (
+                <li key={preset.id}>
+                  <Link to={`/constructor?preset=${preset.id}`}>{preset.title}</Link>
                 </li>
               ))}
             </ul>

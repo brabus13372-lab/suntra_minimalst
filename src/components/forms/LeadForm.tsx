@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { AGENTS } from '../../data/agents'
+import { CONSTRUCTOR_PRESETS } from '../../data/constructor'
 import { SITE } from '../../data/site'
 import {
   buildLeadMailto,
@@ -18,6 +18,8 @@ export type LeadFormProps = {
   onClearAgent?: () => void
   showAgentSelect?: boolean
   initialNote?: string | null
+  architectureBrief?: string
+  architectureJson?: string
   ideaRows?: number
   ideaLabel?: string
   ideaPlaceholder?: string
@@ -43,6 +45,8 @@ export function LeadForm({
   onClearAgent,
   showAgentSelect = false,
   initialNote = null,
+  architectureBrief,
+  architectureJson,
   ideaRows = 3,
   ideaLabel = 'Опишите задачу или прикрепите регламент',
   ideaPlaceholder,
@@ -170,6 +174,8 @@ export function LeadForm({
       selectedAgent: showAgentSelect ? agentChoice || null : selectedAgent,
       source,
       file: attachedFile,
+      architectureBrief,
+      architectureJson,
     }
 
     const result = await submitLead(payload)
@@ -374,9 +380,9 @@ export function LeadForm({
             onChange={(event) => setAgentChoice(event.target.value)}
           >
             <option value="">Комплексная задача / пока не определено</option>
-            {AGENTS.map((agent) => (
-              <option key={agent.id} value={agent.title}>
-                {agent.index} · {agent.title}
+            {CONSTRUCTOR_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.title}>
+                {preset.index} · {preset.title}
               </option>
             ))}
           </select>

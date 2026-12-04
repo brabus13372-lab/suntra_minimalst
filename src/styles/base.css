@@ -161,18 +161,14 @@ button {
 
   .header-cta:hover .btn-arrow,
   .hero-btn-primary:hover .btn-arrow,
-  .agents-catalog-link:hover .btn-arrow,
-  .card-detail-link:hover .btn-arrow,
-  .card-cta:hover .btn-arrow,
+  .portal-btn:hover .btn-arrow,
   .process-submit:hover:not(:disabled) .btn-arrow,
   .btn-dark:hover .btn-arrow,
   .btn-light:hover .btn-arrow,
   .btn-ghost-light:hover .btn-arrow,
   .btn-ghost-dark:hover .btn-arrow,
-  .catalog-link-btn:hover .btn-arrow,
   .case-card:hover .case-card-open .btn-arrow,
   .case-card:focus-within .case-card-open .btn-arrow,
-  .catalog-card:hover,
   .case-card:hover,
   .roi-range::-webkit-slider-thumb:hover {
     transform: none;

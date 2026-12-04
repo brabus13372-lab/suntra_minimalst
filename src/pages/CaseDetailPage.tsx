@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { PageShell } from '../components/layout/PageShell'
-import { getAgentById } from '../data/agents'
+import { getPresetById } from '../data/constructor'
 import { CASES, getCaseBySlug } from '../data/cases'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -24,17 +24,17 @@ export function CaseDetailPage() {
   const prevCase = CASES[(currentIdx - 1 + CASES.length) % CASES.length]
   const nextCase = CASES[(currentIdx + 1) % CASES.length]
 
-  const involvedAgents = item.agentIds
-    .map((id) => getAgentById(id))
-    .filter((agent): agent is NonNullable<typeof agent> => Boolean(agent))
+  const involvedPresets = item.agentIds
+    .map((id) => getPresetById(id))
+    .filter((preset): preset is NonNullable<typeof preset> => Boolean(preset))
 
   const handleSimilarRequest = () => {
-    const primaryAgent = involvedAgents[0]?.title
+    const primaryPreset = involvedPresets[0]?.title
     const note = `Интересует похожий сценарий как в кейсе «${item.title}» (${item.industry}, результат: ${item.headlineMetric}).`
     navigate('/', {
       state: {
         screen: 2,
-        agent: primaryAgent,
+        agent: primaryPreset,
         note,
       },
     })
@@ -124,11 +124,11 @@ export function CaseDetailPage() {
         <div className="page-container">
           <div className="case-detail-grid">
             <div>
-              <p className="page-eyebrow">Задействованные агенты</p>
+              <p className="page-eyebrow">Собрать похожий в конструкторе</p>
               <div className="tag-list">
-                {involvedAgents.map((agent) => (
-                  <Link key={agent.id} to={`/agents/${agent.id}`} className="tag-chip">
-                    {agent.index} · {agent.title} →
+                {involvedPresets.map((preset) => (
+                  <Link key={preset.id} to={`/constructor?preset=${preset.id}`} className="tag-chip">
+                    {preset.index} · {preset.title} →
                   </Link>
                 ))}
               </div>

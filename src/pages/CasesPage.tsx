@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { PageShell } from '../components/layout/PageShell'
-import { AGENTS } from '../data/agents'
+import { CONSTRUCTOR_PRESETS } from '../data/constructor'
 import { CASE_INDUSTRIES, CASES, type IndustryKey } from '../data/cases'
 
 export function CasesPage() {
@@ -40,24 +40,24 @@ export function CasesPage() {
             ))}
           </div>
 
-          <div className="filter-bar" style={{ marginTop: '0.65rem' }} role="group" aria-label="Фильтр по агентам">
+          <div className="filter-bar" style={{ marginTop: '0.65rem' }} role="group" aria-label="Фильтр по сценариям">
             <button
               type="button"
               aria-pressed={agentFilter === 'all'}
               className={agentFilter === 'all' ? 'filter-pill active' : 'filter-pill'}
               onClick={() => setAgentFilter('all')}
             >
-              Все агенты
+              Все сценарии
             </button>
-            {AGENTS.map((agent) => (
+            {CONSTRUCTOR_PRESETS.map((preset) => (
               <button
-                key={agent.id}
+                key={preset.id}
                 type="button"
-                aria-pressed={agentFilter === agent.id}
-                className={agentFilter === agent.id ? 'filter-pill active' : 'filter-pill'}
-                onClick={() => setAgentFilter(agent.id)}
+                aria-pressed={agentFilter === preset.id}
+                className={agentFilter === preset.id ? 'filter-pill active' : 'filter-pill'}
+                onClick={() => setAgentFilter(preset.id)}
               >
-                {agent.title}
+                {preset.title}
               </button>
             ))}
           </div>
@@ -149,19 +149,19 @@ export function CasesPage() {
               <h2 className="section-heading">Не нашли свою нишу? Соберём архитектуру под ваш процесс</h2>
             </div>
             <div className="page-actions" style={{ marginTop: 0 }}>
-              <button
-                type="button"
-                className="btn-light"
-                onClick={() => navigate('/', { state: { screen: 2 } })}
-              >
-                Обсудить задачу
+              <Link to="/constructor" className="btn-light">
+                Собрать в конструкторе
                 <span className="btn-arrow" aria-hidden="true">
                   →
                 </span>
-              </button>
-              <Link to="/roi" className="btn-ghost-dark">
-                Посчитать ROI
               </Link>
+              <button
+                type="button"
+                className="btn-ghost-dark"
+                onClick={() => navigate('/', { state: { screen: 2 } })}
+              >
+                Обсудить задачу
+              </button>
             </div>
           </div>
         </div>

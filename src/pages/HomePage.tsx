@@ -1,7 +1,7 @@
-import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { motion, useMotionValue, useMotionValueEvent, useTransform } from 'framer-motion'
-import { useLocation } from 'react-router-dom'
-import { Agents } from '../components/Agents'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { ConstructorPortal } from '../components/ConstructorPortal'
 import { Hero } from '../components/Hero'
 import { Process } from '../components/Process'
 import { SectionRail } from '../components/home/SectionRail'
@@ -62,7 +62,7 @@ function resolveTargetScreen(state: HomeLocationState, hash: string): number | n
     return Math.round(clamp(state.screen, 0, MAX_SCREEN))
   }
   if (hash === '#process') return 2
-  if (hash === '#agents') return 1
+  if (hash === '#constructor' || hash === '#agents') return 1
   return null
 }
 
@@ -120,6 +120,7 @@ function normalizeWheelDelta(event: WheelEvent) {
 
 export function HomePage() {
   const location = useLocation()
+  const navigate = useNavigate()
   const { darkProgress, setIsDark, menuOpen, registerGoToScreen } = useHomeChrome()
 
   const initialLocationState = location.state as HomeLocationState
@@ -135,7 +136,33 @@ export function HomePage() {
   const [activeScreen, setActiveScreen] = useState<number>(initialScreenRef.current)
   const [selectedAgent, setSelectedAgent] = useState<string | null>(initialLocationState?.agent ?? null)
   const [initialNote, setInitialNote] = useState<string | null>(initialLocationState?.note ?? null)
-  const [activeAgentIndex, setActiveAgentIndex] = useState<number | null>(null)
+  const [portalHovered, setPortalHovered] = useState(false)
+  const [isDiving, setIsDiving] = useState(false)
+  const isDivingRef = useRef(false)
+  const diveTimerRef = useRef<number | null>(null)
+  isDivingRef.current = isDiving
+
+  useEffect(() => {
+    return () => {
+      if (diveTimerRef.current !== null) {
+        window.clearTimeout(diveTimerRef.current)
+        diveTimerRef.current = null
+      }
+    }
+  }, [])
+
+  const handleEnterConstructor = useCallback(() => {
+    if (isDivingRef.current) return
+    setIsDiving(true)
+    setPortalHovered(true)
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const delayMs = reduced ? 130 : 690
+    diveTimerRef.current = window.setTimeout(() => {
+      diveTimerRef.current = null
+      navigate('/constructor', { state: { fromSphereDive: true } })
+    }, delayMs)
+  }, [navigate])
 
   useEffect(() => {
     document.documentElement.classList.add('home-locked')
@@ -313,7 +340,7 @@ export function HomePage() {
     applyProgress(initialScreen)
 
     const onWheel = (event: WheelEvent) => {
-      if (menuOpenRef.current) return
+      if (menuOpenRef.current || isDivingRef.current) return
       if (event.ctrlKey) return
       const deltaY = normalizeWheelDelta(event)
       if (Math.abs(deltaY) <= Math.abs(event.deltaX) && Math.abs(deltaY) < 4) return
@@ -368,7 +395,7 @@ export function HomePage() {
     let touchActive = false
 
     const onTouchStart = (event: TouchEvent) => {
-      if (menuOpenRef.current) return
+      if (menuOpenRef.current || isDivingRef.current) return
       if (event.touches.length !== 1) return
       clearSnapTimer()
       touchStartY = event.touches[0].clientY
@@ -433,7 +460,7 @@ export function HomePage() {
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (menuOpenRef.current) return
+      if (menuOpenRef.current || isDivingRef.current) return
       const rawTarget = event.target
       const el =
         rawTarget instanceof HTMLElement
@@ -515,12 +542,8 @@ export function HomePage() {
   }, [location.hash, location.state])
 
   const scrollToScreen = (index: number) => {
+    if (isDivingRef.current) return
     goToScreenRef.current(index)
-  }
-
-  const scrollToProcess = (agentTitle?: string) => {
-    if (agentTitle) setSelectedAgent(agentTitle)
-    goToScreenRef.current(2)
   }
 
   const cover1 = useTransform(phase1, screenCover)
@@ -531,15 +554,15 @@ export function HomePage() {
   const heroColor = useTransform(phase1, [0, 0.35], ['#000000', '#ffffff'])
   const heroOpacity = useTransform(phase1, [0, 0.35, 0.62], [1, 0.45, 0])
 
-  const agentsOpacity = useTransform([phase1, phase2], ([first, second]: number[]) => {
+  const portalOpacity = useTransform([phase1, phase2], ([first, second]: number[]) => {
     return ramp(first, 0.74, 0.96) * (1 - ramp(second, 0.08, 0.58))
   })
-  const agentsY = useTransform([phase1, phase2], ([first, second]: number[]) => {
+  const portalY = useTransform([phase1, phase2], ([first, second]: number[]) => {
     const enter = (1 - ramp(first, 0.72, 1)) * 22
     const leave = ramp(second, 0, 0.55) * -18
     return enter + leave
   })
-  const agentsPointer = useTransform([phase1, phase2], ([first, second]: number[]): 'auto' | 'none' => {
+  const portalPointer = useTransform([phase1, phase2], ([first, second]: number[]): 'auto' | 'none' => {
     return first > 0.9 && second < 0.4 ? 'auto' : 'none'
   })
 
@@ -578,16 +601,17 @@ export function HomePage() {
             opacity={heroOpacity}
             inactive={activeScreen !== 0}
             onDiscuss={() => scrollToScreen(2)}
-            onExploreAgents={() => scrollToScreen(1)}
+            onExploreConstructor={() => scrollToScreen(1)}
           />
 
-          <Agents
-            opacity={agentsOpacity}
-            y={agentsY}
-            pointerEvents={agentsPointer}
+          <ConstructorPortal
+            opacity={portalOpacity}
+            y={portalY}
+            pointerEvents={portalPointer}
             inactive={activeScreen !== 1}
-            onAutomate={scrollToProcess}
-            onActiveAgentChange={setActiveAgentIndex}
+            isDiving={isDiving}
+            onHoverChange={setPortalHovered}
+            onEnter={handleEnterConstructor}
           />
 
           <Process
@@ -607,11 +631,25 @@ export function HomePage() {
           <LazySphereScene
             phase1={phase1}
             phase2={phase2}
-            activeAgentIndex={activeScreen === 1 ? activeAgentIndex : null}
+            portalHovered={activeScreen === 1 && portalHovered}
+            portalDive={isDiving}
           />
         </Suspense>
       </SphereErrorBoundary>
-      <SectionRail activeScreen={activeScreen} darkProgress={chromeDark} onSelect={scrollToScreen} />
+
+      {isDiving && (
+        <motion.div
+          className="portal-dive-veil"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.28, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
+          aria-hidden="true"
+        />
+      )}
+
+      {!isDiving && (
+        <SectionRail activeScreen={activeScreen} darkProgress={chromeDark} onSelect={scrollToScreen} />
+      )}
     </>
   )
 }

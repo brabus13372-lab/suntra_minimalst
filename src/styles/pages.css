@@ -10,6 +10,12 @@
   color: var(--black);
 }
 
+.page-shell--dark {
+  color-scheme: dark;
+  background: var(--surface-constructor);
+  color: var(--white);
+}
+
 .page-main {
   flex: 1 0 auto;
 }
