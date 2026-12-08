@@ -1,4 +1,5 @@
 import { motion, useTransform, type MotionValue } from 'framer-motion'
+import { useHomeChrome } from '../../context/HomeChromeContext'
 import { HOME_SECTIONS } from '../../data/site'
 
 export function SectionRail({
@@ -10,10 +11,15 @@ export function SectionRail({
   darkProgress: MotionValue<number>
   onSelect: (index: number) => void
 }) {
+  const { isDark } = useHomeChrome()
   const color = useTransform(darkProgress, [0, 1], ['#000000', '#ffffff'])
 
   return (
-    <motion.nav className="section-rail" style={{ color }} aria-label="Экраны главной страницы">
+    <motion.nav
+      className={isDark ? 'section-rail section-rail--dark' : 'section-rail section-rail--light'}
+      style={{ color }}
+      aria-label="Экраны главной страницы"
+    >
       {HOME_SECTIONS.map((section) => {
         const active = activeScreen === section.index
         return (

@@ -8,8 +8,7 @@ import {
   type ArchitecturePassportData,
 } from '../../data/constructor'
 import { SITE } from '../../data/site'
-import { buildLeadMailto } from '../../services/leadSubmit'
-import { LeadForm } from '../forms/LeadForm'
+import { buildLeadMailto, buildLeadTelegramUrl } from '../../services/leadSubmit'
 
 export type DrawerTab = 'launch' | 'brief' | 'json'
 
@@ -44,12 +43,14 @@ export function LaunchDrawer({
   open,
   initialTab,
   onClose,
+  onLaunch,
   config,
   passport,
 }: {
   open: boolean
   initialTab: DrawerTab
   onClose: () => void
+  onLaunch: () => void
   config: AgentConfig
   passport: ArchitecturePassportData
 }) {
@@ -82,18 +83,23 @@ export function LaunchDrawer({
       ? 'Конструктор агента'
       : `Конструктор · ${getPresetById(config.presetId)?.title ?? 'ИИ-агент'}`
 
-  const mailtoHref = useMemo(
-    () =>
-      buildLeadMailto(SITE.contacts.email, {
-        name: '',
-        contact: '',
-        idea: 'Собранный агент из конструктора Suntra.',
-        selectedAgent: presetTitle,
-        source: 'constructor_mailto',
-        file: null,
-        architectureBrief: briefText,
-      }),
+  const leadPayload = useMemo(
+    () => ({
+      name: '',
+      contact: '',
+      idea: 'Собранный агент из конструктора Suntra.',
+      selectedAgent: presetTitle,
+      source: 'constructor_spec_drawer',
+      file: null,
+      architectureBrief: briefText,
+    }),
     [briefText, presetTitle],
+  )
+
+  const mailtoHref = useMemo(() => buildLeadMailto(SITE.contacts.email, leadPayload), [leadPayload])
+  const telegramHref = useMemo(
+    () => buildLeadTelegramUrl(SITE.contacts.telegramUrl, leadPayload),
+    [leadPayload],
   )
 
   return (
@@ -186,24 +192,16 @@ export function LaunchDrawer({
                     </ul>
                   </div>
 
-                  <div className="drawer-form-light">
-                    <LeadForm
-                      source="agent_constructor"
-                      submitLabel="Отправить в Suntra"
-                      selectedAgent={presetTitle}
-                      architectureBrief={briefText}
-                      architectureJson={jsonText}
-                      ideaRows={2}
-                      ideaLabel="Комментарий"
-                      ideaPlaceholder="Сроки, объём или особенности..."
-                      showTelegramAlt
-                      doneResetLabel="Отправить ещё"
-                    />
-                  </div>
+                  <button type="button" className="drawer-black-btn drawer-launch-full" onClick={onLaunch}>
+                    Перейти к запуску и форме заявки
+                    <span className="btn-arrow" aria-hidden="true">
+                      →
+                    </span>
+                  </button>
 
                   <div className="drawer-quick-row">
                     <a
-                      href={SITE.contacts.telegramUrl}
+                      href={telegramHref}
                       target="_blank"
                       rel="noreferrer"
                       className="drawer-ghost-btn"
@@ -230,9 +228,12 @@ export function LaunchDrawer({
               {(tab === 'brief' || tab === 'json') && (
                 <div className="drawer-spec">
                   <div className="drawer-spec-bar">
+                    <button type="button" className="drawer-black-btn" onClick={onLaunch}>
+                      Запустить агента →
+                    </button>
                     <button
                       type="button"
-                      className="drawer-black-btn"
+                      className="drawer-ghost-btn"
                       onClick={() => copyText(tab, tab === 'brief' ? briefText : jsonText)}
                     >
                       {copiedKey === tab ? 'Скопировано ✓' : 'Копировать'}
@@ -241,7 +242,7 @@ export function LaunchDrawer({
                       Email
                     </a>
                     <a
-                      href={SITE.contacts.telegramUrl}
+                      href={telegramHref}
                       target="_blank"
                       rel="noreferrer"
                       className="drawer-ghost-btn"

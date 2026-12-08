@@ -1559,7 +1559,10 @@ export function generateSimulationTrace(
       customLower.includes('без договор') ||
       customLower.includes('на карту') ||
       customLower.includes('менеджер') ||
-      customLower.includes('оператор'))
+      customLower.includes('оператор') ||
+      customLower.includes('жалоб') ||
+      customLower.includes('претенз') ||
+      customLower.includes('возврат'))
 
   const effectiveVariant: SimulationVariant = trimmedCustom
     ? customTriggersGuardrail
@@ -1642,7 +1645,42 @@ export function generateSimulationTrace(
         : ''
     }. Подключил профильного менеджера со сводкой — ответит за ${slaLabel}.`
   } else if (trimmedCustom) {
-    baseReply = `Проверил запрос по «${ragShort}». ${apiActionSentence || 'Готов помочь по вашему регламенту.'}`
+    if (
+      customLower.includes('1с') ||
+      customLower.includes('crm') ||
+      customLower.includes('интеграц') ||
+      customLower.includes('api') ||
+      customLower.includes('битрикс') ||
+      customLower.includes('амо')
+    ) {
+      const apiNames = activeApis.map((a) => a.label).join(', ') || 'вашими системами'
+      baseReply = `Подключаемся к ${apiNames} в контуре ${contourShort} за 5–10 дней без остановки процессов. ${apiActionSentence || 'Настраиваем доступ по принципу least-privilege.'}`
+    } else if (
+      customLower.includes('цен') ||
+      customLower.includes('стоим') ||
+      customLower.includes('сколько') ||
+      customLower.includes('тариф') ||
+      customLower.includes('бюджет')
+    ) {
+      baseReply = `Ориентировочную экономию и окупаемость пилота рассчитал по «${ragShort}» (лимит автономной скидки до ${config.security.maxDiscountPct}%). ${apiActionSentence || 'Готов передать точный расчёт под ваш объём.'}`
+    } else if (
+      customLower.includes('срок') ||
+      customLower.includes('когда') ||
+      customLower.includes('быстро') ||
+      customLower.includes('достав')
+    ) {
+      baseReply = `Сверил сроки по «${ragShort}»: базовый запуск занимает 5–10 дней, среднее время реакции агента ${latencyLabel}. ${apiActionSentence}`
+    } else if (
+      customLower.includes('договор') ||
+      customLower.includes('ндс') ||
+      customLower.includes('счёт') ||
+      customLower.includes('счет') ||
+      customLower.includes('инн')
+    ) {
+      baseReply = `Работаем с НДС по договору и NDA в контуре ${contourShort}. Проверил реквизиты и условия по «${ragShort}». ${apiActionSentence}`
+    } else {
+      baseReply = `Нашёл релевантный раздел в «${ragShort}» и подготовил ответ по регламенту (${contourShort}). ${apiActionSentence || 'Если нужен нестандартный кейс — подключу менеджера за ' + slaLabel + '.'}`
+    }
   } else if (isVoice) {
     baseReply = `Проверил наличие и расписание${primaryApi ? ` через ${primaryApi.label}` : ''}. ${
       hasAnyWriteApi

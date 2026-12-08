@@ -121,7 +121,8 @@ export function RoiCalculator() {
   }
 
   const savedHoursMonth = Math.round((volume * avgMinutes * (automationPct / 100)) / 60)
-  const fteEquivalent = (savedHoursMonth / 160).toFixed(1)
+  const fteRaw = savedHoursMonth / 160
+  const fteLabel = fteRaw < 0.1 ? '< 0.1 штатной единицы' : `≈ ${fteRaw.toFixed(1)} штатных единиц`
   const savedRubMonth = Math.round(savedHoursMonth * hourlyCost)
   const savedRubYear = savedRubMonth * 12
   const payback = formatPayback(savedRubMonth, preset.pilotBenchmarkRub)
@@ -135,11 +136,12 @@ export function RoiCalculator() {
       'Хотим обсудить пилот и точную оценку под наш процесс.',
     ].join('\n')
 
-    navigate('/', {
+    navigate('/about#contact', {
       state: {
-        screen: 2,
+        focusForm: true,
         agent: preset.agentTitle,
         note,
+        ts: Date.now(),
       },
     })
   }
@@ -279,7 +281,7 @@ export function RoiCalculator() {
           <div className="roi-metric-box">
             <span className="roi-metric-box-label">Высвобождено часов</span>
             <span className="roi-metric-box-val">{rubFormatter.format(savedHoursMonth)} ч / мес</span>
-            <span className="roi-metric-box-sub">≈ {fteEquivalent} штатных единиц</span>
+            <span className="roi-metric-box-sub">{fteLabel}</span>
           </div>
           <div className="roi-metric-box">
             <span className="roi-metric-box-label">Окупаемость пилота</span>
@@ -297,6 +299,10 @@ export function RoiCalculator() {
             <span className="roi-metric-box-sub">без очередей и больничных</span>
           </div>
         </div>
+
+        <p className="roi-formula mono">
+          Формула: объём × мин / 60 × % автоматизации × ставка часа
+        </p>
 
         <p className="roi-disclaimer">
           Расчёт ориентировочный и учитывает только прямую экономию рабочего времени команды. Дополнительный эффект

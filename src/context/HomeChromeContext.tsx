@@ -6,6 +6,7 @@ type HomeChromeContextValue = {
   darkProgress: MotionValue<number>
   isDark: boolean
   setIsDark: (value: boolean) => void
+  resetChrome: () => void
   menuOpen: boolean
   setMenuOpen: (value: boolean) => void
   registerGoToScreen: (fn: ((index: number) => void) | null) => void
@@ -19,6 +20,11 @@ export function HomeChromeProvider({ children }: { children: ReactNode }) {
   const [isDark, setIsDark] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const goToScreenRef = useRef<((index: number) => void) | null>(null)
+
+  const resetChrome = useCallback(() => {
+    darkProgress.set(0)
+    setIsDark(false)
+  }, [darkProgress])
 
   const registerGoToScreen = useCallback((fn: ((index: number) => void) | null) => {
     goToScreenRef.current = fn
@@ -35,12 +41,13 @@ export function HomeChromeProvider({ children }: { children: ReactNode }) {
       darkProgress,
       isDark,
       setIsDark,
+      resetChrome,
       menuOpen,
       setMenuOpen,
       registerGoToScreen,
       goToHomeScreen,
     }),
-    [darkProgress, isDark, menuOpen, registerGoToScreen, goToHomeScreen],
+    [darkProgress, isDark, resetChrome, menuOpen, registerGoToScreen, goToHomeScreen],
   )
 
   return <HomeChromeContext.Provider value={value}>{children}</HomeChromeContext.Provider>

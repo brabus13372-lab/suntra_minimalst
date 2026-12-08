@@ -15,6 +15,12 @@ export type LeadSubmitResult =
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024 // 10 MB
 
+export const IS_REMOTE_LEAD_ENABLED = Boolean(
+  (import.meta.env.VITE_LEAD_ENDPOINT as string | undefined)?.trim(),
+)
+
+const MAX_TELEGRAM_TEXT_LENGTH = 1750
+
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} Б`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`
@@ -39,6 +45,16 @@ export function buildLeadText(payload: LeadPayload): string {
   }
 
   return lines.join('\n')
+}
+
+export function buildLeadTelegramUrl(baseUrl: string, payload: LeadPayload): string {
+  const fullText = buildLeadText(payload)
+  const text =
+    fullText.length > MAX_TELEGRAM_TEXT_LENGTH
+      ? `${fullText.slice(0, MAX_TELEGRAM_TEXT_LENGTH - 32).trimEnd()}\n\n[полный бриф скопирован]`
+      : fullText
+  const separator = baseUrl.includes('?') ? '&' : '?'
+  return `${baseUrl}${separator}text=${encodeURIComponent(text)}`
 }
 
 export function buildLeadMailto(email: string, payload: LeadPayload): string {
@@ -74,8 +90,7 @@ export async function submitLead(payload: LeadPayload): Promise<LeadSubmitResult
     return {
       ok: false,
       code: 'unconfigured',
-      error:
-        'Прямая отправка заявок с сайта сейчас не подключена. Отправьте готовый бриф в Telegram, по почте или скопируйте текст одним кликом.',
+      error: 'Бриф собран и готов к отправке в Telegram. Текст заявки уже подставлен в сообщение.',
     }
   }
 

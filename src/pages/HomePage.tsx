@@ -3,8 +3,8 @@ import { motion, useMotionValue, useMotionValueEvent, useTransform } from 'frame
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ConstructorPortal } from '../components/ConstructorPortal'
 import { Hero } from '../components/Hero'
-import { Process } from '../components/Process'
 import { SectionRail } from '../components/home/SectionRail'
+import { Footer } from '../components/layout/Footer'
 import { useHomeChrome } from '../context/HomeChromeContext'
 import { screenCover } from '../cover'
 
@@ -27,19 +27,16 @@ class SphereErrorBoundary extends Component<{ children: ReactNode }, { hasError:
   }
 }
 
-const MAX_SCREEN = 2
-const SMOOTH_TIME = 0.3
-const MAX_SPEED = 0.98
-const WHEEL_SCALE = 1 / 460
+const MAX_SCREEN = 1
+const SMOOTH_TIME = 0.28
+const MAX_SPEED = 1.05
+const WHEEL_SCALE = 1 / 420
 const SNAP_THRESHOLD = 0.06
 const WHEEL_IDLE_MS = 140
 const INERTIA_SETTLE_MS = 180
-const INNER_EDGE_PAUSE_MS = 240
 
 type HomeLocationState = {
   screen?: number
-  agent?: string
-  note?: string
 } | null
 
 function clamp(value: number, min: number, max: number) {
@@ -61,7 +58,6 @@ function resolveTargetScreen(state: HomeLocationState, hash: string): number | n
   if (typeof state?.screen === 'number') {
     return Math.round(clamp(state.screen, 0, MAX_SCREEN))
   }
-  if (hash === '#process') return 2
   if (hash === '#constructor' || hash === '#agents') return 1
   return null
 }
@@ -95,33 +91,21 @@ function smoothDamp(
   return next
 }
 
-function findScrollableParent(target: EventTarget | null, deltaY: number): HTMLElement | null {
-  let node = target instanceof HTMLElement ? target : target instanceof Node ? target.parentElement : null
-  while (node && node !== document.body && node !== document.documentElement) {
-    const overflowY = getComputedStyle(node).overflowY
-    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 2) {
-      const atTop = node.scrollTop <= 1
-      const atBottom = node.scrollTop + node.clientHeight >= node.scrollHeight - 2
-      if ((deltaY < 0 && !atTop) || (deltaY > 0 && !atBottom)) {
-        return node
-      }
-      return null
-    }
-    node = node.parentElement
-  }
-  return null
-}
-
 function normalizeWheelDelta(event: WheelEvent) {
   if (event.deltaMode === 1) return event.deltaY * 32
   if (event.deltaMode === 2) return event.deltaY * (window.innerHeight || 800)
   return event.deltaY
 }
 
+function getIsNativeFlowViewport() {
+  if (typeof window === 'undefined') return false
+  return window.matchMedia('(max-width: 860px), (max-height: 620px)').matches
+}
+
 export function HomePage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { darkProgress, setIsDark, menuOpen, registerGoToScreen } = useHomeChrome()
+  const { darkProgress, setIsDark, resetChrome, menuOpen, registerGoToScreen } = useHomeChrome()
 
   const initialLocationState = location.state as HomeLocationState
   const initialScreenRef = useRef<number>(resolveTargetScreen(initialLocationState, location.hash) ?? 0)
@@ -129,18 +113,26 @@ export function HomePage() {
   const menuOpenRef = useRef(menuOpen)
   menuOpenRef.current = menuOpen
 
+  const [isNativeFlow, setIsNativeFlow] = useState<boolean>(getIsNativeFlowViewport)
   const phase1 = useMotionValue(clamp01(initialScreenRef.current))
-  const phase2 = useMotionValue(clamp01(initialScreenRef.current - 1))
+  const phase2 = useMotionValue(0)
   const goToScreenRef = useRef<(index: number) => void>(() => {})
 
   const [activeScreen, setActiveScreen] = useState<number>(initialScreenRef.current)
-  const [selectedAgent, setSelectedAgent] = useState<string | null>(initialLocationState?.agent ?? null)
-  const [initialNote, setInitialNote] = useState<string | null>(initialLocationState?.note ?? null)
   const [portalHovered, setPortalHovered] = useState(false)
   const [isDiving, setIsDiving] = useState(false)
   const isDivingRef = useRef(false)
   const diveTimerRef = useRef<number | null>(null)
+  const lastDarkRef = useRef(false)
   isDivingRef.current = isDiving
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 860px), (max-height: 620px)')
+    const onChange = () => setIsNativeFlow(mq.matches)
+    onChange()
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -151,30 +143,81 @@ export function HomePage() {
     }
   }, [])
 
+  const handleDiscuss = useCallback(() => {
+    resetChrome()
+    navigate('/about#contact', { state: { focusForm: true, ts: Date.now() } })
+  }, [navigate, resetChrome])
+
   const handleEnterConstructor = useCallback(() => {
     if (isDivingRef.current) return
+    if (isNativeFlow) {
+      resetChrome()
+      navigate('/constructor')
+      return
+    }
     setIsDiving(true)
     setPortalHovered(true)
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const delayMs = reduced ? 130 : 690
+    const delayMs = reduced ? 100 : 420
     diveTimerRef.current = window.setTimeout(() => {
       diveTimerRef.current = null
+      resetChrome()
       navigate('/constructor', { state: { fromSphereDive: true } })
     }, delayMs)
-  }, [navigate])
+  }, [isNativeFlow, navigate, resetChrome])
 
+  // Lock viewport only on desktop stage mode; use natural document scroll on mobile/short viewports
   useEffect(() => {
+    if (isNativeFlow) {
+      document.documentElement.classList.remove('home-locked')
+      resetChrome()
+      registerGoToScreen((index: number) => {
+        if (index === 0) {
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        } else {
+          document.getElementById('home-portal')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+      })
+      return () => {
+        registerGoToScreen(null)
+      }
+    }
+
     document.documentElement.classList.add('home-locked')
     return () => {
       document.documentElement.classList.remove('home-locked')
-      darkProgress.set(0)
-      setIsDark(false)
+      resetChrome()
       registerGoToScreen(null)
     }
-  }, [darkProgress, registerGoToScreen, setIsDark])
+  }, [isNativeFlow, registerGoToScreen, resetChrome])
+
+  // Update header chrome polarity smoothly on mobile native flow based on scroll position
+  useEffect(() => {
+    if (!isNativeFlow) return
+    const syncNativeChrome = () => {
+      const portalEl = document.getElementById('home-portal')
+      if (!portalEl) return
+      const rect = portalEl.getBoundingClientRect()
+      const onDark = rect.top <= 48 && rect.bottom > 48
+      darkProgress.set(onDark ? 1 : 0)
+      if (lastDarkRef.current !== onDark) {
+        lastDarkRef.current = onDark
+        setIsDark(onDark)
+      }
+    }
+    syncNativeChrome()
+    window.addEventListener('scroll', syncNativeChrome, { passive: true })
+    window.addEventListener('resize', syncNativeChrome, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', syncNativeChrome)
+      window.removeEventListener('resize', syncNativeChrome)
+    }
+  }, [darkProgress, isNativeFlow, setIsDark])
 
   useEffect(() => {
+    if (isNativeFlow) return
+
     const initialScreen = initialScreenRef.current
     let current = initialScreen
     let target = initialScreen
@@ -183,7 +226,6 @@ export function HomePage() {
 
     let lastWheelAt = 0
     let lastAbsDelta = 0
-    let lastInnerScrollAt = 0
     let snapTimer: number | null = null
     let lastFrameTime = performance.now()
     let rafId = 0
@@ -194,7 +236,7 @@ export function HomePage() {
 
     const applyProgress = (value: number) => {
       phase1.set(clamp01(value))
-      phase2.set(clamp01(value - 1))
+      phase2.set(0)
       const rounded = Math.round(clamp(value, 0, MAX_SCREEN))
       if (rounded !== reportedScreen) {
         reportedScreen = rounded
@@ -346,24 +388,10 @@ export function HomePage() {
       if (Math.abs(deltaY) <= Math.abs(event.deltaX) && Math.abs(deltaY) < 4) return
       if (deltaY === 0) return
 
-      const now = performance.now()
-      const absDelta = Math.abs(deltaY)
-
-      if (Math.abs(current - Math.round(current)) < 0.02 && findScrollableParent(event.target, deltaY)) {
-        lastInnerScrollAt = now
-        lastWheelAt = now
-        lastAbsDelta = absDelta
-        return
-      }
-
       if (event.cancelable) event.preventDefault()
 
-      if (now - lastInnerScrollAt < INNER_EDGE_PAUSE_MS) {
-        lastWheelAt = now
-        lastAbsDelta = absDelta
-        return
-      }
-
+      const now = performance.now()
+      const absDelta = Math.abs(deltaY)
       const gap = now - lastWheelAt
       const roundedTarget = Math.round(target)
       const arrivedAtTarget = Math.abs(target - roundedTarget) < 0.001 && Math.abs(current - roundedTarget) < 0.02
@@ -386,77 +414,6 @@ export function HomePage() {
       target = clamp(target + deltaY * WHEEL_SCALE, minTarget, maxTarget)
       startRaf()
       scheduleSnap()
-    }
-
-    let touchStartY = 0
-    let touchStartX = 0
-    let touchStartTarget = 0
-    let touchInnerScroll = false
-    let touchActive = false
-
-    const onTouchStart = (event: TouchEvent) => {
-      if (menuOpenRef.current || isDivingRef.current) return
-      if (event.touches.length !== 1) return
-      clearSnapTimer()
-      touchStartY = event.touches[0].clientY
-      touchStartX = event.touches[0].clientX
-      touchStartTarget = target
-      touchInnerScroll = false
-      touchActive = true
-    }
-
-    const onTouchMove = (event: TouchEvent) => {
-      if (menuOpenRef.current) return
-      if (!touchActive || event.touches.length !== 1) return
-      const dy = touchStartY - event.touches[0].clientY
-      const dx = touchStartX - event.touches[0].clientX
-      if (Math.abs(dy) <= Math.abs(dx)) return
-
-      if (Math.abs(current - Math.round(current)) < 0.02 && findScrollableParent(event.target, dy)) {
-        touchInnerScroll = true
-        lastInnerScrollAt = performance.now()
-        return
-      }
-
-      if (touchInnerScroll) return
-      if (event.cancelable) event.preventDefault()
-
-      if (performance.now() - lastInnerScrollAt < INNER_EDGE_PAUSE_MS) return
-
-      const viewport = window.innerHeight || 700
-      const minTarget = Math.max(0, anchor - 1)
-      const maxTarget = Math.min(MAX_SCREEN, anchor + 1)
-      target = clamp(touchStartTarget + dy / (viewport * 0.72), minTarget, maxTarget)
-      startRaf()
-    }
-
-    const onTouchEnd = () => {
-      if (menuOpenRef.current) return
-      if (!touchActive) return
-      touchActive = false
-      if (touchInnerScroll) {
-        touchInnerScroll = false
-        return
-      }
-      snapTarget()
-    }
-
-    const onTouchCancel = () => {
-      if (menuOpenRef.current) return
-      if (!touchActive) return
-      touchActive = false
-      touchInnerScroll = false
-      snapTarget()
-    }
-
-    const onWindowBlur = () => {
-      const hadTouch = touchActive
-      touchActive = false
-      touchInnerScroll = false
-      if (!menuOpenRef.current && (hadTouch || snapTimer !== null)) {
-        clearSnapTimer()
-        snapTarget()
-      }
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -502,11 +459,6 @@ export function HomePage() {
     motionQuery.addEventListener('change', onMotionChange)
     document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('wheel', onWheel, { passive: false })
-    window.addEventListener('touchstart', onTouchStart, { passive: true })
-    window.addEventListener('touchmove', onTouchMove, { passive: false })
-    window.addEventListener('touchend', onTouchEnd, { passive: true })
-    window.addEventListener('touchcancel', onTouchCancel, { passive: true })
-    window.addEventListener('blur', onWindowBlur)
     window.addEventListener('keydown', onKeyDown)
 
     return () => {
@@ -515,21 +467,13 @@ export function HomePage() {
       motionQuery.removeEventListener('change', onMotionChange)
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('wheel', onWheel)
-      window.removeEventListener('touchstart', onTouchStart)
-      window.removeEventListener('touchmove', onTouchMove)
-      window.removeEventListener('touchend', onTouchEnd)
-      window.removeEventListener('touchcancel', onTouchCancel)
-      window.removeEventListener('blur', onWindowBlur)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [phase1, phase2, registerGoToScreen])
+  }, [isNativeFlow, phase1, phase2, registerGoToScreen])
 
-  // Handle route state / hash navigation (e.g. from internal pages CTA -> Screen 3)
+  // Handle hash / state navigation to Screen 2
   useEffect(() => {
     const state = location.state as HomeLocationState
-    if (state?.agent) setSelectedAgent(state.agent)
-    if (state?.note) setInitialNote(state.note)
-
     if (isFirstLocationEffectRef.current) {
       isFirstLocationEffectRef.current = false
       return
@@ -537,56 +481,141 @@ export function HomePage() {
 
     const nextScreen = resolveTargetScreen(state, location.hash)
     if (nextScreen !== null) {
-      goToScreenRef.current(nextScreen)
+      if (isNativeFlow) {
+        if (nextScreen === 1) {
+          document.getElementById('home-portal')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }
+      } else {
+        goToScreenRef.current(nextScreen)
+      }
     }
-  }, [location.hash, location.state])
+  }, [isNativeFlow, location.hash, location.state])
 
   const scrollToScreen = (index: number) => {
     if (isDivingRef.current) return
+    if (isNativeFlow) {
+      if (index === 0) {
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else {
+        document.getElementById('home-portal')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+      return
+    }
     goToScreenRef.current(index)
   }
 
   const cover1 = useTransform(phase1, screenCover)
-  const cover2 = useTransform(phase2, screenCover)
   const curtainY = useTransform(cover1, [0, 1], ['100%', '0%'])
-  const returnCurtainY = useTransform(cover2, [0, 1], ['100%', '0%'])
 
-  const heroColor = useTransform(phase1, [0, 0.35], ['#000000', '#ffffff'])
-  const heroOpacity = useTransform(phase1, [0, 0.35, 0.62], [1, 0.45, 0])
+  // Fade Hero cleanly before the rising black curtain passes over dark KPI typography
+  const heroColor = useTransform(phase1, [0, 0.25], ['#000000', '#000000'])
+  const heroOpacity = useTransform(phase1, [0, 0.22, 0.4], [1, 0.35, 0])
 
-  const portalOpacity = useTransform([phase1, phase2], ([first, second]: number[]) => {
-    return ramp(first, 0.74, 0.96) * (1 - ramp(second, 0.08, 0.58))
-  })
-  const portalY = useTransform([phase1, phase2], ([first, second]: number[]) => {
-    const enter = (1 - ramp(first, 0.72, 1)) * 22
-    const leave = ramp(second, 0, 0.55) * -18
-    return enter + leave
-  })
-  const portalPointer = useTransform([phase1, phase2], ([first, second]: number[]): 'auto' | 'none' => {
-    return first > 0.9 && second < 0.4 ? 'auto' : 'none'
-  })
+  const portalOpacity = useTransform(phase1, (first) => ramp(first, 0.7, 0.95))
+  const portalY = useTransform(phase1, (first) => (1 - ramp(first, 0.68, 1)) * 24)
+  const portalPointer = useTransform(phase1, (first): 'auto' | 'none' => (first > 0.85 ? 'auto' : 'none'))
 
-  const processOpacity = useTransform(phase2, [0.68, 0.92], [0, 1])
-  const processY = useTransform(phase2, [0.66, 0.96], [64, 0])
-  const processPointer = useTransform(phase2, (value): 'auto' | 'none' => (value > 0.84 ? 'auto' : 'none'))
-
-  // Synchronize Header and SectionRail ink polarity with rising curtains
-  const chromeDark = useTransform([cover1, cover2], ([first, second]: number[]) => {
-    const onDark = ramp(first, 0.86, 0.97)
-    const onReturn = ramp(second, 0.82, 0.96)
-    return onDark * (1 - onReturn)
-  })
+  // Synchronize Header and SectionRail ink polarity with rising curtain (deferred out of render)
+  const chromeDark = useTransform(cover1, (first) => ramp(first, 0.84, 0.96))
 
   useEffect(() => {
-    const initialDark = chromeDark.get()
-    darkProgress.set(initialDark)
-    setIsDark(initialDark > 0.5)
-  }, [chromeDark, darkProgress, setIsDark])
+    if (isNativeFlow) return
+    const initialDarkVal = chromeDark.get()
+    darkProgress.set(initialDarkVal)
+    const nextDark = initialDarkVal > 0.5
+    lastDarkRef.current = nextDark
+    setIsDark(nextDark)
+  }, [chromeDark, darkProgress, isNativeFlow, setIsDark])
 
   useMotionValueEvent(chromeDark, 'change', (value) => {
+    if (isNativeFlow) return
     darkProgress.set(value)
-    setIsDark(value > 0.5)
+    const nextDark = value > 0.5
+    if (lastDarkRef.current !== nextDark) {
+      lastDarkRef.current = nextDark
+      queueMicrotask(() => setIsDark(nextDark))
+    }
   })
+
+  if (isNativeFlow) {
+    return (
+      <div className="home-native">
+        <main id="main-content">
+          <section className="home-native-hero" aria-label="Введение">
+            <div className="home-native-sphere" aria-hidden="true">
+              <SphereErrorBoundary>
+                <Suspense fallback={null}>
+                  <LazySphereScene
+                    phase1={phase1}
+                    phase2={phase2}
+                    portalHovered={false}
+                    portalDive={false}
+                  />
+                </Suspense>
+              </SphereErrorBoundary>
+            </div>
+            <div className="home-native-hero-inner">
+              <p className="hero-eyebrow">
+                <span className="hero-eyebrow-dot" aria-hidden="true" />
+                ИИ-агенты для бизнеса
+              </p>
+              <h1>
+                Автономные ИИ-агенты для вашего бизнеса.
+                <span>Suntra берёт рутину на себя.</span>
+              </h1>
+              <p className="hero-lead">
+                Проектируем и внедряем агентов под ваши процессы: они ведут переписку, звонки, встречи, документы, CRM и
+                отчётность — без расширения штата и потери качества.
+              </p>
+              <div className="hero-actions">
+                <button type="button" className="hero-btn-primary" onClick={handleDiscuss}>
+                  Обсудить задачу
+                  <span className="btn-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </button>
+              </div>
+              <div className="hero-metrics" aria-label="Ключевые показатели">
+                <div className="hero-metric">
+                  <span className="hero-metric-value">24/7</span>
+                  <span className="hero-metric-label">без выходных и очередей</span>
+                </div>
+                <div className="hero-metric">
+                  <span className="hero-metric-value">&lt; 5 сек</span>
+                  <span className="hero-metric-label">среднее время ответа</span>
+                </div>
+                <div className="hero-metric">
+                  <span className="hero-metric-value">100%</span>
+                  <span className="hero-metric-label">под ваши регламенты</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="home-portal" className="home-native-portal noise-surface" aria-label="Конструктор агента">
+            <div className="portal-inner">
+              <p className="portal-eyebrow mono">02 · ИНТЕРАКТИВНЫЙ КОНСТРУКТОР</p>
+              <h2 className="portal-title">Соберите архитектуру своего агента</h2>
+              <p className="portal-sub">
+                Каналы, база знаний, API-коннекторы, guardrails и живой тест-драйв в единой схеме.
+              </p>
+              <div className="portal-cta-wrap">
+                <button type="button" className="portal-btn" onClick={handleEnterConstructor}>
+                  <span className="portal-btn-label">Конструктор агента</span>
+                  <span className="portal-btn-arrow btn-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </main>
+        <Footer />
+      </div>
+    )
+  }
 
   return (
     <>
@@ -594,14 +623,13 @@ export function HomePage() {
         <div className="stage">
           <div className="white" />
           <motion.div className="curtain noise-surface" style={{ y: curtainY }} />
-          <motion.div className="return-curtain" style={{ y: returnCurtainY }} />
 
           <Hero
             color={heroColor}
             opacity={heroOpacity}
             inactive={activeScreen !== 0}
-            onDiscuss={() => scrollToScreen(2)}
-            onExploreConstructor={() => scrollToScreen(1)}
+            onDiscuss={handleDiscuss}
+            onNextScreen={() => scrollToScreen(1)}
           />
 
           <ConstructorPortal
@@ -612,16 +640,6 @@ export function HomePage() {
             isDiving={isDiving}
             onHoverChange={setPortalHovered}
             onEnter={handleEnterConstructor}
-          />
-
-          <Process
-            opacity={processOpacity}
-            y={processY}
-            pointerEvents={processPointer}
-            inactive={activeScreen !== 2}
-            selectedAgent={selectedAgent}
-            initialNote={initialNote}
-            onClearAgent={() => setSelectedAgent(null)}
           />
         </div>
       </main>
@@ -642,7 +660,7 @@ export function HomePage() {
           className="portal-dive-veil"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.28, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.22, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
           aria-hidden="true"
         />
       )}

@@ -33,5 +33,4 @@ export const NAV_ITEMS: NavItem[] = [
 export const HOME_SECTIONS = [
   { index: 0, code: '01', label: 'Введение' },
   { index: 1, code: '02', label: 'Конструктор' },
-  { index: 2, code: '03', label: 'Запуск' },
 ] as const

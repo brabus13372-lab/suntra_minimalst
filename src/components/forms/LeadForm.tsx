@@ -2,14 +2,26 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } 
 import { Link } from 'react-router-dom'
 import { CONSTRUCTOR_PRESETS } from '../../data/constructor'
 import { SITE } from '../../data/site'
+import type { ConstructorDraftSnapshot } from '../../services/constructorDraft'
 import {
   buildLeadMailto,
+  buildLeadTelegramUrl,
   buildLeadText,
   formatFileSize,
+  IS_REMOTE_LEAD_ENABLED,
   MAX_ATTACHMENT_BYTES,
   submitLead,
   type LeadPayload,
 } from '../../services/leadSubmit'
+
+const AGENT_CHIP_SHORT: Record<string, string> = {
+  messages: 'Сообщения',
+  calls: 'Звонки',
+  notes: 'Встречи',
+  docs: 'Документы',
+  crm: 'CRM и продажи',
+  analytics: 'Аналитика',
+}
 
 export type LeadFormProps = {
   source: string
@@ -18,8 +30,14 @@ export type LeadFormProps = {
   onClearAgent?: () => void
   showAgentSelect?: boolean
   initialNote?: string | null
-  architectureBrief?: string
-  architectureJson?: string
+  architectureBrief?: string | null
+  architectureSummary?: string | null
+  architectureJson?: string | null
+  constructorDraft?: ConstructorDraftSnapshot | null
+  availableDraft?: ConstructorDraftSnapshot | null
+  onAttachAvailableDraft?: () => void
+  onClearBrief?: () => void
+  showConstructorBridge?: boolean
   ideaRows?: number
   ideaLabel?: string
   ideaPlaceholder?: string
@@ -33,9 +51,10 @@ type FieldErrors = {
   consent?: string
 }
 
-type UnconfiguredFallback = {
+type TelegramHandoff = {
   message: string
   payload: LeadPayload
+  telegramUrl: string
 }
 
 export function LeadForm({
@@ -45,8 +64,14 @@ export function LeadForm({
   onClearAgent,
   showAgentSelect = false,
   initialNote = null,
-  architectureBrief,
-  architectureJson,
+  architectureBrief = null,
+  architectureSummary = null,
+  architectureJson = null,
+  constructorDraft = null,
+  availableDraft = null,
+  onAttachAvailableDraft,
+  onClearBrief,
+  showConstructorBridge = false,
   ideaRows = 3,
   ideaLabel = 'Опишите задачу или прикрепите регламент',
   ideaPlaceholder,
@@ -58,15 +83,17 @@ export function LeadForm({
   const nameErrorId = `${uid}-name-error`
   const contactId = `${uid}-contact`
   const contactErrorId = `${uid}-contact-error`
-  const agentId = `${uid}-agent`
   const ideaId = `${uid}-idea`
   const fileId = `${uid}-file`
   const consentId = `${uid}-consent`
   const consentErrorId = `${uid}-consent-error`
 
+  const matchedPresetTitle =
+    selectedAgent && CONSTRUCTOR_PRESETS.some((p) => p.title === selectedAgent) ? selectedAgent : ''
+
   const [name, setName] = useState('')
   const [contact, setContact] = useState('')
-  const [agentChoice, setAgentChoice] = useState('')
+  const [agentChoice, setAgentChoice] = useState(matchedPresetTitle)
   const [idea, setIdea] = useState(initialNote ?? '')
   const [consent, setConsent] = useState(false)
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
@@ -74,7 +101,8 @@ export function LeadForm({
   const [formError, setFormError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [sentMessage, setSentMessage] = useState<string | null>(null)
-  const [unconfiguredFallback, setUnconfiguredFallback] = useState<UnconfiguredFallback | null>(null)
+  const [telegramHandoff, setTelegramHandoff] = useState<TelegramHandoff | null>(null)
+  const [briefExpanded, setBriefExpanded] = useState(false)
   const [copied, setCopied] = useState(false)
 
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -85,6 +113,12 @@ export function LeadForm({
       setIdea(initialNote)
     }
   }, [initialNote])
+
+  useEffect(() => {
+    if (selectedAgent && CONSTRUCTOR_PRESETS.some((p) => p.title === selectedAgent)) {
+      setAgentChoice(selectedAgent)
+    }
+  }, [selectedAgent])
 
   useEffect(() => {
     return () => {
@@ -112,8 +146,8 @@ export function LeadForm({
   }
 
   async function onCopyBrief() {
-    if (!unconfiguredFallback) return
-    const text = buildLeadText(unconfiguredFallback.payload)
+    if (!telegramHandoff) return
+    const text = buildLeadText(telegramHandoff.payload)
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
@@ -165,26 +199,45 @@ export function LeadForm({
 
     setFieldErrors({})
     setFormError('')
-    setSubmitting(true)
 
     const payload: LeadPayload = {
       name: trimmedName,
       contact: trimmedContact,
       idea: idea.trim(),
-      selectedAgent: showAgentSelect ? agentChoice || null : selectedAgent,
+      selectedAgent: architectureBrief
+        ? selectedAgent || constructorDraft?.agentTitle || 'Собранный агент из конструктора'
+        : showAgentSelect
+          ? agentChoice || selectedAgent || null
+          : selectedAgent,
       source,
       file: attachedFile,
-      architectureBrief,
-      architectureJson,
+      architectureBrief: architectureBrief ?? undefined,
+      architectureJson: architectureJson ?? undefined,
     }
 
-    const result = await submitLead(payload)
+    if (!IS_REMOTE_LEAD_ENABLED) {
+      const telegramUrl = buildLeadTelegramUrl(SITE.contacts.telegramUrl, payload)
+      if (navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(buildLeadText(payload)).catch(() => {})
+      }
+      window.open(telegramUrl, '_blank', 'noopener,noreferrer')
+      setTelegramHandoff({
+        message: 'Бриф собран и передан в Telegram. Если окно не открылось автоматически, нажмите кнопку ниже.',
+        payload,
+        telegramUrl,
+      })
+      setCopied(false)
+      return
+    }
 
+    setSubmitting(true)
+    const result = await submitLead(payload)
     setSubmitting(false)
 
     if (!result.ok) {
       if (result.code === 'unconfigured') {
-        setUnconfiguredFallback({ message: result.error, payload })
+        const telegramUrl = buildLeadTelegramUrl(SITE.contacts.telegramUrl, payload)
+        setTelegramHandoff({ message: result.error, payload, telegramUrl })
         setCopied(false)
         return
       }
@@ -201,42 +254,45 @@ export function LeadForm({
     clearFile()
   }
 
-  if (unconfiguredFallback) {
-    const mailtoHref = buildLeadMailto(SITE.contacts.email, unconfiguredFallback.payload)
+  if (telegramHandoff) {
+    const mailtoHref = buildLeadMailto(SITE.contacts.email, telegramHandoff.payload)
     return (
       <div className="process-done-box" role="status">
-        <p className="process-done">{unconfiguredFallback.message}</p>
+        <p className="process-done">{telegramHandoff.message}</p>
         <p className="process-done-meta">
-          Мы уже подготовили текст вашего брифа — выберите удобный способ отправки
-          {unconfiguredFallback.payload.file
-            ? ` (документ «${unconfiguredFallback.payload.file.name}» приложите вручную).`
-            : '.'}
+          Текст заявки уже подставлен в сообщение Telegram
+          {telegramHandoff.payload.file
+            ? ` (документ «${telegramHandoff.payload.file.name}» приложите к чату вручную).`
+            : ' — осталось нажать «Отправить».'}
         </p>
         <div className="process-done-actions">
           <a
-            href={SITE.contacts.telegramUrl}
+            href={telegramHandoff.telegramUrl}
             target="_blank"
             rel="noreferrer"
-            className="process-reset"
+            className="process-submit"
           >
-            Открыть Telegram →
+            Открыть Telegram с брифом
+            <span className="btn-arrow" aria-hidden="true">
+              →
+            </span>
           </a>
           <a href={mailtoHref} className="process-reset">
             Отправить по Email
           </a>
           <button type="button" className="process-reset" onClick={onCopyBrief}>
-            {copied ? 'Скопировано ✓' : 'Скопировать текст заявки'}
+            {copied ? 'Скопировано ✓' : 'Скопировать бриф'}
           </button>
           <button
             type="button"
             className="process-reset"
             onClick={() => {
-              setUnconfiguredFallback(null)
+              setTelegramHandoff(null)
               setCopied(false)
               setFormError('')
             }}
           >
-            Вернуться к редактированию формы
+            Редактировать форму
           </button>
         </div>
         {formError && (
@@ -287,6 +343,23 @@ export function LeadForm({
       ? `Расскажите, как должен работать «${selectedAgent.toLowerCase()}» в вашей компании...`
       : 'Например: нужно отвечать клиентам в Telegram и передавать заявки в CRM...')
 
+  const computedRows = Math.max(ideaRows, Math.min(8, idea.split('\n').length + 1))
+  const effectiveSubmitLabel = IS_REMOTE_LEAD_ENABLED
+    ? submitLabel
+    : architectureBrief
+      ? 'Отправить бриф агента в Telegram'
+      : 'Отправить бриф в Telegram'
+
+  const combinedTags = constructorDraft
+    ? [...constructorDraft.channelLabels.slice(0, 3), ...constructorDraft.apiLabels.slice(0, 3)]
+    : []
+  const extraTagCount = constructorDraft
+    ? Math.max(
+        0,
+        constructorDraft.channelLabels.length + constructorDraft.apiLabels.length - combinedTags.length,
+      )
+    : 0
+
   return (
     <form className="process-form" onSubmit={onSubmit} noValidate>
       <input
@@ -298,7 +371,126 @@ export function LeadForm({
         aria-hidden="true"
       />
 
-      {!showAgentSelect && selectedAgent && (
+      {/* State 1: Attached Constructor Architecture Passport */}
+      {architectureBrief && (
+        <div className="brief-attached-card">
+          <div className="brief-attached-head">
+            <div className="brief-attached-info">
+              <span className="brief-attached-badge">
+                <span className="brief-live-dot" aria-hidden="true" />
+                Архитектура из конструктора
+              </span>
+              {!constructorDraft && architectureSummary && (
+                <span className="brief-attached-meta">{architectureSummary}</span>
+              )}
+            </div>
+            <div className="brief-attached-actions">
+              <Link
+                to="/constructor"
+                state={{ restoreDraft: true }}
+                className="brief-attached-toggle"
+              >
+                Изменить ↗
+              </Link>
+              <button
+                type="button"
+                className="brief-attached-toggle"
+                onClick={() => setBriefExpanded((prev) => !prev)}
+                aria-expanded={briefExpanded}
+              >
+                {briefExpanded ? 'Скрыть' : 'Бриф'}
+              </button>
+              {onClearBrief && (
+                <button
+                  type="button"
+                  className="brief-attached-clear"
+                  onClick={onClearBrief}
+                  aria-label="Убрать прикреплённый бриф агента"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
+
+          {constructorDraft && (
+            <>
+              <div className="brief-metrics-strip">
+                <div className="brief-metric-tile">
+                  <span className="brief-metric-k">Запуск</span>
+                  <span className="brief-metric-v">{constructorDraft.launchDaysLabel}</span>
+                </div>
+                <div className="brief-metric-tile">
+                  <span className="brief-metric-k">Каналы</span>
+                  <span className="brief-metric-v">{constructorDraft.channelsCount}</span>
+                </div>
+                <div className="brief-metric-tile">
+                  <span className="brief-metric-k">Сервисы</span>
+                  <span className="brief-metric-v">{constructorDraft.apiConnectorsCount} API</span>
+                </div>
+                <div className="brief-metric-tile">
+                  <span className="brief-metric-k">Контур</span>
+                  <span className="brief-metric-v">{constructorDraft.contourLabel}</span>
+                </div>
+              </div>
+
+              {combinedTags.length > 0 && (
+                <div className="brief-tag-row" aria-label="Выбранные каналы и интеграции">
+                  {combinedTags.map((tag) => (
+                    <span key={tag} className="brief-tag-pill">
+                      {tag}
+                    </span>
+                  ))}
+                  {extraTagCount > 0 && <span className="brief-tag-pill">+{extraTagCount}</span>}
+                </div>
+              )}
+            </>
+          )}
+
+          {briefExpanded && (
+            <pre className="brief-attached-pre" data-lenis-prevent="">
+              {architectureBrief}
+            </pre>
+          )}
+        </div>
+      )}
+
+      {/* State 2: Saved draft detected from earlier Constructor visit */}
+      {!architectureBrief && availableDraft && onAttachAvailableDraft && (
+        <div className="brief-bridge-bar">
+          <div className="brief-bridge-copy">
+            <span className="brief-bridge-eyebrow">Сохранённая сборка из конструктора</span>
+            <span className="brief-bridge-text">
+              {availableDraft.launchDaysLabel} · {availableDraft.channelsCount} кан. ·{' '}
+              {availableDraft.apiConnectorsCount} API · {availableDraft.contourLabel}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="brief-bridge-btn"
+            onClick={onAttachAvailableDraft}
+          >
+            Прикрепить бриф
+          </button>
+        </div>
+      )}
+
+      {/* State 3: Cold lead bridge to Constructor */}
+      {!architectureBrief && !availableDraft && showConstructorBridge && (
+        <div className="brief-bridge-bar">
+          <div className="brief-bridge-copy">
+            <span className="brief-bridge-eyebrow">Точнее оценить задачу</span>
+            <span className="brief-bridge-text">
+              Соберите каналы, CRM и правила в конструкторе — бриф прикрепится сюда автоматически.
+            </span>
+          </div>
+          <Link to="/constructor" className="brief-bridge-btn">
+            Конструктор →
+          </Link>
+        </div>
+      )}
+
+      {!showAgentSelect && !architectureBrief && selectedAgent && (
         <div className="process-selected">
           <span>Направление: {selectedAgent}</span>
           {onClearAgent && (
@@ -306,6 +498,39 @@ export function LeadForm({
               ×
             </button>
           )}
+        </div>
+      )}
+
+      {/* Tactile Monochrome Direction Chips (hidden when Constructor architecture is already attached) */}
+      {showAgentSelect && !architectureBrief && (
+        <div className="process-field" style={{ display: 'grid', gap: '0.45rem' }}>
+          <span className="process-field-label">Направление автоматизации</span>
+          <div className="form-chip-group" role="radiogroup" aria-label="Направление автоматизации">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={agentChoice === ''}
+              className={agentChoice === '' ? 'form-chip is-active' : 'form-chip'}
+              onClick={() => setAgentChoice('')}
+            >
+              Комплексно
+            </button>
+            {CONSTRUCTOR_PRESETS.map((preset) => {
+              const active = agentChoice === preset.title
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={active ? 'form-chip is-active' : 'form-chip'}
+                  onClick={() => setAgentChoice(preset.title)}
+                >
+                  {AGENT_CHIP_SHORT[preset.id] ?? preset.title}
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
 
@@ -342,7 +567,7 @@ export function LeadForm({
         <div className="process-field" style={{ display: 'grid', gap: '0.34rem', alignContent: 'start' }}>
           <label className="process-field" htmlFor={contactId}>
             <span>
-              Почта, телефон или Telegram <span aria-hidden="true">*</span>
+              Telegram, телефон или Email <span aria-hidden="true">*</span>
             </span>
           </label>
           <input
@@ -369,57 +594,49 @@ export function LeadForm({
         </div>
       </div>
 
-      {showAgentSelect && (
-        <div className="process-field" style={{ display: 'grid', gap: '0.34rem' }}>
-          <label className="process-field" htmlFor={agentId}>
-            Направление автоматизации
-          </label>
-          <select
-            id={agentId}
-            value={agentChoice}
-            onChange={(event) => setAgentChoice(event.target.value)}
-          >
-            <option value="">Комплексная задача / пока не определено</option>
-            {CONSTRUCTOR_PRESETS.map((preset) => (
-              <option key={preset.id} value={preset.title}>
-                {preset.index} · {preset.title}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
       <div className="process-field" style={{ display: 'grid', gap: '0.34rem' }}>
         <label className="process-field" htmlFor={ideaId}>
           {ideaLabel}
         </label>
-        <div className="process-idea">
+        <div className="process-idea-box">
           <textarea
             id={ideaId}
             name="idea"
-            rows={ideaRows}
+            rows={computedRows}
             value={idea}
             onChange={(event) => setIdea(event.target.value)}
             placeholder={resolvedPlaceholder}
           />
-          <button
-            type="button"
-            className="process-clip-btn"
-            onClick={() => fileRef.current?.click()}
-            title="Прикрепить документ (до 10 МБ)"
-            aria-label="Прикрепить документ (до 10 МБ)"
-          >
-            <svg className="process-clip" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M8.2 12.4 14.6 6a3.1 3.1 0 0 1 4.4 4.4l-8.1 8.1a4.6 4.6 0 0 1-6.5-6.5l7.6-7.6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+          <div className="process-idea-bar">
+            {attachedFile ? (
+              <span className="process-file">
+                <span className="process-file-name">{attachedFile.name}</span>
+                <span className="process-file-size">{formatFileSize(attachedFile.size)}</span>
+                <button type="button" onClick={clearFile} aria-label="Удалить файл">
+                  ×
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="process-attach-trigger"
+                onClick={() => fileRef.current?.click()}
+              >
+                <svg className="process-clip" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M8.2 12.4 14.6 6a3.1 3.1 0 0 1 4.4 4.4l-8.1 8.1a4.6 4.6 0 0 1-6.5-6.5l7.6-7.6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>Прикрепить регламент или ТЗ</span>
+                <span className="process-attach-hint">PDF, DOCX, XLSX · до 10 МБ</span>
+              </button>
+            )}
+          </div>
         </div>
         <input
           ref={fileRef}
@@ -432,15 +649,6 @@ export function LeadForm({
           onChange={onFileChange}
           accept=".pdf,.doc,.docx,.txt,.md,.xlsx,.csv"
         />
-        {attachedFile && (
-          <span className="process-file">
-            <span className="process-file-name">{attachedFile.name}</span>
-            <span className="process-file-size">{formatFileSize(attachedFile.size)}</span>
-            <button type="button" onClick={clearFile} aria-label="Удалить файл">
-              ×
-            </button>
-          </span>
-        )}
       </div>
 
       <div style={{ display: 'grid', gap: '0.25rem' }}>
@@ -477,30 +685,27 @@ export function LeadForm({
         </p>
       )}
 
-      <div className="process-actions">
-        <button className="process-submit" type="submit" disabled={submitting}>
-          {submitting ? 'Отправляем...' : submitLabel}
+      <div className="process-actions process-actions--stack">
+        <button className="process-submit process-submit--full" type="submit" disabled={submitting}>
+          {submitting ? 'Отправляем...' : effectiveSubmitLabel}
           {!submitting && (
             <span className="btn-arrow" aria-hidden="true">
               →
             </span>
           )}
         </button>
-        {showTelegramAlt ? (
-          <div className="process-alt">
-            <span className="process-note">Ответим в течение 2 часов</span>
-            <a
-              href={SITE.contacts.telegramUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="process-tg-link"
-            >
-              или написать в Telegram ({SITE.contacts.telegramHandle})
-            </a>
-          </div>
-        ) : (
-          <span className="process-note">Ответим в течение 2 часов</span>
-        )}
+
+        <div className="process-trust-foot">
+          <span>NDA до старта</span>
+          <span aria-hidden="true">·</span>
+          <span>Ответ инженера до 2 часов</span>
+          {!IS_REMOTE_LEAD_ENABLED && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>Готовый текст подставится в Telegram</span>
+            </>
+          )}
+        </div>
       </div>
     </form>
   )

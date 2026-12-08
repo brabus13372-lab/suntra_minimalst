@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { AnimatePresence, MotionConfig } from 'framer-motion'
+import { MotionConfig } from 'framer-motion'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { Header } from './components/layout/Header'
 import { PageTransition } from './components/layout/PageTransition'
@@ -31,8 +31,7 @@ function AnimatedRoutes() {
 
   return (
     <Suspense fallback={<div className="route-fallback" aria-busy="true" />}>
-      <AnimatePresence mode="wait">
-        <Routes location={location} key={location.pathname}>
+      <Routes location={location} key={location.pathname}>
           <Route
             path="/"
             element={
@@ -108,7 +107,6 @@ function AnimatedRoutes() {
             }
           />
         </Routes>
-      </AnimatePresence>
     </Suspense>
   )
 }

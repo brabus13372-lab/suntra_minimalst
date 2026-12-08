@@ -30,8 +30,11 @@ export function PrivacyPage() {
             <h2>3. Хранение и удаление данных</h2>
             <p>
               Вы вправе в любой момент запросить уточнение или удаление переданных данных, написав на почту{' '}
-              <a href={`mailto:${SITE.contacts.email}`}>{SITE.contacts.email}</a> или в Telegram (
-              {SITE.contacts.telegramHandle}).
+              <a href={`mailto:${SITE.contacts.email}`}>{SITE.contacts.email}</a> или в{' '}
+              <a href={SITE.contacts.telegramUrl} target="_blank" rel="noreferrer">
+                Telegram ({SITE.contacts.telegramHandle})
+              </a>
+              .
             </p>
           </div>
 

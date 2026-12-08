@@ -21,11 +21,13 @@ export function ConstructorSimulation({
   passport,
   onJumpToSection,
   onOpenDrawer,
+  onLaunch,
 }: {
   config: AgentConfig
   passport: ArchitecturePassportData
   onJumpToSection: (node: FlowNodeId) => void
   onOpenDrawer: (tab: 'launch' | 'brief' | 'json') => void
+  onLaunch: () => void
 }) {
   const [variant, setVariant] = useState<SimulationVariant>('standard')
   const [customDraft, setCustomDraft] = useState('')
@@ -141,7 +143,7 @@ export function ConstructorSimulation({
         : '152-ФЗ'
 
   return (
-    <aside className="rt-shell" aria-label="Живой рантайм агента">
+    <aside id="ctor-runtime" className="rt-shell" aria-label="Живой рантайм агента">
       {/* 5-step minimal live pipeline */}
       <div className="rt-steps" role="navigation" aria-label="Этапы работы агента">
         {FLOW_NODES.map((node, idx) => {
@@ -369,7 +371,7 @@ export function ConstructorSimulation({
                 <input
                   type="text"
                   className="rt-input"
-                  placeholder="Напишите свой вопрос агенту..."
+                  placeholder="Проверьте сценарий: цена, 1С, скидка, возврат..."
                   value={customDraft}
                   onChange={(e) => setCustomDraft(e.target.value)}
                 />
@@ -407,9 +409,12 @@ export function ConstructorSimulation({
           <button
             type="button"
             className="rt-launch-btn"
-            onClick={() => onOpenDrawer('launch')}
+            onClick={onLaunch}
           >
-            Запустить агента →
+            Запустить агента
+            <span className="btn-arrow" aria-hidden="true">
+              →
+            </span>
           </button>
         </div>
       </div>

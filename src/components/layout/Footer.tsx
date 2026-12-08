@@ -57,7 +57,7 @@ export function Footer() {
                 </li>
               )}
               <li>
-                <Link to="/" state={{ screen: 2 }}>
+                <Link to="/about#contact" state={{ focusForm: true }}>
                   Оставить заявку →
                 </Link>
               </li>

@@ -20,7 +20,7 @@ export function ProcessSecurityPage() {
             <button
               type="button"
               className="btn-dark"
-              onClick={() => navigate('/', { state: { screen: 2 } })}
+              onClick={() => navigate('/about#contact', { state: { focusForm: true, ts: Date.now() } })}
             >
               Запустить пилот
               <span className="btn-arrow" aria-hidden="true">
@@ -134,7 +134,7 @@ export function ProcessSecurityPage() {
             <button
               type="button"
               className="btn-dark"
-              onClick={() => navigate('/', { state: { screen: 2 } })}
+              onClick={() => navigate('/about#contact', { state: { focusForm: true, ts: Date.now() } })}
             >
               Обсудить архитектуру под ваш бизнес
               <span className="btn-arrow" aria-hidden="true">

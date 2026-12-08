@@ -11,13 +11,13 @@ export function Hero({
   opacity,
   inactive,
   onDiscuss,
-  onExploreConstructor,
+  onNextScreen,
 }: {
   color: MotionValue<string>
   opacity: MotionValue<number>
   inactive: boolean
   onDiscuss: () => void
-  onExploreConstructor: () => void
+  onNextScreen: () => void
 }) {
   return (
     <motion.section
@@ -47,9 +47,6 @@ export function Hero({
               →
             </span>
           </button>
-          <button type="button" className="hero-btn-secondary" onClick={onExploreConstructor}>
-            Конструктор агента
-          </button>
         </div>
         <div className="hero-metrics" aria-label="Ключевые показатели">
           {METRICS.map((item) => (
@@ -64,7 +61,7 @@ export function Hero({
         type="button"
         className="hero-cue"
         style={{ color }}
-        onClick={onExploreConstructor}
+        onClick={onNextScreen}
         aria-label="Перейти к конструктору агента"
       >
         <span className="hero-cue-line" aria-hidden="true" />

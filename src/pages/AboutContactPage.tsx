@@ -1,23 +1,189 @@
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { LeadForm } from '../components/forms/LeadForm'
 import { PageShell } from '../components/layout/PageShell'
-import { ABOUT_PRINCIPLES } from '../data/process'
+import {
+  ABOUT_PRINCIPLES,
+  ABOUT_TEAM_POD,
+  ABOUT_TRUST_LEDGER,
+  ABOUT_TRUST_METRICS,
+} from '../data/process'
 import { SITE } from '../data/site'
+import {
+  loadConstructorDraft,
+  type ConstructorDraftSnapshot,
+} from '../services/constructorDraft'
+
+export type AboutContactLocationState = {
+  focusForm?: boolean
+  agent?: string | null
+  note?: string | null
+  architectureBrief?: string | null
+  architectureSummary?: string | null
+  architectureJson?: string | null
+  constructorDraft?: ConstructorDraftSnapshot | null
+  ts?: number
+} | null
+
+const NEXT_STEPS = [
+  { num: '01', text: 'Инженер изучает бриф и отвечает в течение 2 часов' },
+  { num: '02', text: 'Подписываем NDA, фиксируем KPI и точную смету пилота' },
+  { num: '03', text: 'Собираем и запускаем рабочего агента за 5–10 дней' },
+] as const
 
 export function AboutContactPage() {
+  const location = useLocation()
+  const navState = location.state as AboutContactLocationState
+
+  const [selectedAgent, setSelectedAgent] = useState<string | null>(navState?.agent ?? null)
+  const [initialNote, setInitialNote] = useState<string | null>(navState?.note ?? null)
+  const [architectureBrief, setArchitectureBrief] = useState<string | null>(
+    navState?.architectureBrief ?? navState?.constructorDraft?.briefText ?? null,
+  )
+  const [architectureSummary, setArchitectureSummary] = useState<string | null>(
+    navState?.architectureSummary ?? null,
+  )
+  const [architectureJson, setArchitectureJson] = useState<string | null>(
+    navState?.architectureJson ?? navState?.constructorDraft?.jsonText ?? null,
+  )
+  const [constructorDraft, setConstructorDraft] = useState<ConstructorDraftSnapshot | null>(
+    navState?.constructorDraft ?? null,
+  )
+  const [availableDraft, setAvailableDraft] = useState<ConstructorDraftSnapshot | null>(() => {
+    if (navState?.constructorDraft || navState?.architectureBrief) return null
+    return loadConstructorDraft()
+  })
+
+  useEffect(() => {
+    const state = location.state as AboutContactLocationState
+    if (state?.agent !== undefined) setSelectedAgent(state.agent)
+    if (state?.note !== undefined) setInitialNote(state.note)
+    if (state?.constructorDraft !== undefined) {
+      setConstructorDraft(state.constructorDraft)
+      if (state.constructorDraft) {
+        setArchitectureBrief(state.constructorDraft.briefText)
+        setArchitectureJson(state.constructorDraft.jsonText)
+        setAvailableDraft(null)
+      }
+    }
+    if (state?.architectureBrief !== undefined) setArchitectureBrief(state.architectureBrief)
+    if (state?.architectureSummary !== undefined) setArchitectureSummary(state.architectureSummary)
+    if (state?.architectureJson !== undefined) setArchitectureJson(state.architectureJson)
+
+    if (!state?.constructorDraft && !state?.architectureBrief) {
+      setAvailableDraft(loadConstructorDraft())
+    }
+
+    const shouldScrollToContact =
+      location.hash === '#contact' ||
+      Boolean(state?.focusForm || state?.architectureBrief || state?.constructorDraft || state?.note)
+
+    if (shouldScrollToContact) {
+      window.setTimeout(() => {
+        const target = document.getElementById('contact')
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          window.setTimeout(() => {
+            const input = target.querySelector<HTMLInputElement>('input[name="name"]')
+            input?.focus({ preventScroll: true })
+          }, 340)
+        }
+      }, 60)
+    }
+  }, [location.hash, location.state])
+
+  const handleAttachAvailableDraft = () => {
+    if (!availableDraft) return
+    setConstructorDraft(availableDraft)
+    setArchitectureBrief(availableDraft.briefText)
+    setArchitectureJson(availableDraft.jsonText)
+    setArchitectureSummary(
+      `${availableDraft.launchDaysLabel} · ${availableDraft.channelsCount} кан. · ${availableDraft.apiConnectorsCount} API · ${availableDraft.contourLabel}`,
+    )
+    if (availableDraft.agentTitle) {
+      setSelectedAgent(availableDraft.agentTitle)
+    }
+    setAvailableDraft(null)
+  }
+
+  const handleClearBrief = () => {
+    setArchitectureBrief(null)
+    setArchitectureSummary(null)
+    setArchitectureJson(null)
+    setConstructorDraft(null)
+    setAvailableDraft(loadConstructorDraft())
+  }
+
   return (
     <PageShell>
+      {/* 01 · Hero + Verified Trust Metrics */}
       <section className="page-section">
         <div className="page-container">
-          <p className="page-eyebrow">О компании Suntra</p>
+          <p className="page-eyebrow">О компании Suntra · B2B-инжиниринг</p>
           <h1 className="page-title">Инженерный подход к автономной автоматизации</h1>
           <p className="page-lead">
             Мы проектируем ИИ-агентов как надёжные программные узлы бизнеса — без визуального шума, с жёстким
             следованием регламентам, прозрачной аналитикой и измеримым возвратом инвестиций.
           </p>
+
+          <div className="about-metrics-bar" aria-label="Ключевые гарантии Suntra">
+            {ABOUT_TRUST_METRICS.map((item) => (
+              <div key={item.value} className="about-metric-item">
+                <span className="about-metric-val mono">{item.value}</span>
+                <span className="about-metric-label">{item.label}</span>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
+      {/* 02 · Engineering Pod & Legal/Compliance Ledger (Trust Core) */}
       <section className="page-section page-section--surface">
+        <div className="page-container">
+          <div className="section-head-row">
+            <div>
+              <p className="page-eyebrow">Ответственность и гарантии</p>
+              <h2 className="section-heading">Прозрачная команда и юридическая база</h2>
+            </div>
+            <p className="section-sub">
+              Работаем как выделенное инженерное звено: фиксируем KPI до старта, подписываем NDA и передаём полный
+              контроль над данными и логикой вам.
+            </p>
+          </div>
+
+          <div className="trust-split">
+            <div className="trust-panel">
+              <p className="trust-panel-eyebrow mono">Выделенная группа внедрения · 3 роли</p>
+              <div className="trust-pod-list">
+                {ABOUT_TEAM_POD.map((member) => (
+                  <div key={member.code} className="trust-pod-row">
+                    <span className="trust-pod-code mono">{member.code}</span>
+                    <div>
+                      <h3>{member.role}</h3>
+                      <p>{member.responsibility}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="trust-panel">
+              <p className="trust-panel-eyebrow mono">Юридическая и операционная база</p>
+              <dl className="trust-ledger">
+                {ABOUT_TRUST_LEDGER.map((row) => (
+                  <div key={row.label} className="trust-ledger-row">
+                    <dt>{row.label}</dt>
+                    <dd>{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 03 · Principles */}
+      <section className="page-section">
         <div className="page-container">
           <div className="section-head-row">
             <div>
@@ -38,16 +204,26 @@ export function AboutContactPage() {
         </div>
       </section>
 
+      {/* 04 · Contact & Constructor-Paired Brief Form */}
       <section className="page-section page-section--dark noise-surface" id="contact">
         <div className="page-container">
           <div className="contact-grid">
             <div>
-              <p className="page-eyebrow">Прямая связь</p>
+              <p className="page-eyebrow">Прямая связь · Старт пилота</p>
               <h2 className="section-heading">Обсудим ваш процесс напрямую</h2>
               <p className="page-lead">
-                Оставьте бриф справа или напишите нам в любой удобный канал — ответим в течение 2 часов в рабочее
-                время, разберём задачу и предложим план пилота.
+                Оставьте бриф справа или напишите нам напрямую — ответим в течение 2 часов в рабочее время, разберём
+                задачу и предложим архитектуру пилота.
               </p>
+
+              <ol className="contact-next-steps" aria-label="Что происходит после отправки заявки">
+                {NEXT_STEPS.map((step) => (
+                  <li key={step.num} className="contact-next-step">
+                    <span className="mono">{step.num}</span>
+                    <span>{step.text}</span>
+                  </li>
+                ))}
+              </ol>
 
               <div className="contact-channels">
                 <a
@@ -80,16 +256,39 @@ export function AboutContactPage() {
             </div>
 
             <div className="contact-form-panel">
-              <p className="plaque-eyebrow">Расширенный бриф</p>
-              <h3 style={{ fontSize: '1.3rem', letterSpacing: '-0.025em' }}>Расскажите о задаче</h3>
+              <div className="contact-form-head">
+                <p className="plaque-eyebrow" style={{ marginBottom: '0.35rem' }}>
+                  {architectureBrief ? 'Собранный агент готов к запуску' : 'Заявка на пилот'}
+                </p>
+                <h3>{architectureBrief ? 'Запуск вашего ИИ-агента' : 'Расскажите о задаче'}</h3>
+              </div>
 
               <LeadForm
-                source="about_contact_brief"
+                source={architectureBrief ? 'constructor_to_about_brief' : 'about_contact_brief'}
                 submitLabel="Отправить бриф"
+                selectedAgent={selectedAgent}
+                onClearAgent={() => setSelectedAgent(null)}
                 showAgentSelect
-                ideaRows={4}
-                ideaLabel="Опишите процесс или прикрепите регламент"
-                ideaPlaceholder="Опишите каналы, текущую CRM/1С и что именно нужно автоматизировать..."
+                showConstructorBridge
+                initialNote={initialNote}
+                architectureBrief={architectureBrief}
+                architectureSummary={architectureSummary}
+                architectureJson={architectureJson}
+                constructorDraft={constructorDraft}
+                availableDraft={availableDraft}
+                onAttachAvailableDraft={handleAttachAvailableDraft}
+                onClearBrief={handleClearBrief}
+                ideaRows={3}
+                ideaLabel={
+                  architectureBrief
+                    ? 'Комментарий к запуску (необязательно)'
+                    : 'Опишите процесс или задачу'
+                }
+                ideaPlaceholder={
+                  architectureBrief
+                    ? 'Желаемые сроки, объём обращений или особенности ваших систем...'
+                    : 'Опишите каналы, текущую CRM/1С и что именно нужно автоматизировать...'
+                }
                 doneResetLabel="Отправить ещё одну заявку"
               />
             </div>

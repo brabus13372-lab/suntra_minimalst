@@ -26,40 +26,48 @@ export function CasesPage() {
             онлайн-образования — с показателями «было → стало».
           </p>
 
-          <div className="filter-bar" role="group" aria-label="Фильтр по отраслям">
-            {CASE_INDUSTRIES.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                aria-pressed={industry === item.key}
-                className={industry === item.key ? 'filter-pill active' : 'filter-pill'}
-                onClick={() => setIndustry(item.key)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <div className="filter-groups">
+            <div className="filter-group">
+              <span className="filter-group-label">Отрасль</span>
+              <div className="filter-bar" role="group" aria-label="Фильтр по отраслям">
+                {CASE_INDUSTRIES.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-pressed={industry === item.key}
+                    className={industry === item.key ? 'filter-pill active' : 'filter-pill'}
+                    onClick={() => setIndustry(item.key)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          <div className="filter-bar" style={{ marginTop: '0.65rem' }} role="group" aria-label="Фильтр по сценариям">
-            <button
-              type="button"
-              aria-pressed={agentFilter === 'all'}
-              className={agentFilter === 'all' ? 'filter-pill active' : 'filter-pill'}
-              onClick={() => setAgentFilter('all')}
-            >
-              Все сценарии
-            </button>
-            {CONSTRUCTOR_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                aria-pressed={agentFilter === preset.id}
-                className={agentFilter === preset.id ? 'filter-pill active' : 'filter-pill'}
-                onClick={() => setAgentFilter(preset.id)}
-              >
-                {preset.title}
-              </button>
-            ))}
+            <div className="filter-group">
+              <span className="filter-group-label">Сценарий</span>
+              <div className="filter-bar" role="group" aria-label="Фильтр по сценариям">
+                <button
+                  type="button"
+                  aria-pressed={agentFilter === 'all'}
+                  className={agentFilter === 'all' ? 'filter-pill active' : 'filter-pill'}
+                  onClick={() => setAgentFilter('all')}
+                >
+                  Все сценарии
+                </button>
+                {CONSTRUCTOR_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={agentFilter === preset.id}
+                    className={agentFilter === preset.id ? 'filter-pill active' : 'filter-pill'}
+                    onClick={() => setAgentFilter(preset.id)}
+                  >
+                    {preset.title}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -158,7 +166,7 @@ export function CasesPage() {
               <button
                 type="button"
                 className="btn-ghost-dark"
-                onClick={() => navigate('/', { state: { screen: 2 } })}
+                onClick={() => navigate('/about#contact', { state: { focusForm: true, ts: Date.now() } })}
               >
                 Обсудить задачу
               </button>

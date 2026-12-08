@@ -11,7 +11,7 @@ const FOCUSABLE_SELECTOR =
 export function Header() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { darkProgress, isDark, menuOpen, setMenuOpen, goToHomeScreen } = useHomeChrome()
+  const { darkProgress, isDark, resetChrome, menuOpen, setMenuOpen, goToHomeScreen } = useHomeChrome()
   const burgerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const wasMenuOpenRef = useRef(false)
@@ -21,7 +21,10 @@ export function Header() {
 
   useEffect(() => {
     setMenuOpen(false)
-  }, [location.pathname, setMenuOpen])
+    if (location.pathname !== '/') {
+      resetChrome()
+    }
+  }, [location.pathname, resetChrome, setMenuOpen])
 
   useEffect(() => {
     if (!menuOpen) {
@@ -101,11 +104,18 @@ export function Header() {
 
   const handleDiscussClick = () => {
     setMenuOpen(false)
-    if (isHome) {
-      goToHomeScreen(2)
-    } else {
-      navigate('/', { state: { screen: 2 } })
+    if (location.pathname === '/about') {
+      const target = document.getElementById('contact')
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        window.setTimeout(() => {
+          const input = target.querySelector<HTMLInputElement>('input[name="name"]')
+          input?.focus({ preventScroll: true })
+        }, 320)
+      }
+      return
     }
+    navigate('/about#contact', { state: { focusForm: true, ts: Date.now() } })
   }
 
   const headerClass = [
@@ -136,7 +146,7 @@ export function Header() {
                 }
               : isHome
                 ? { color: inkColor }
-                : undefined
+                : { color: '#000000' }
           }
         >
           <Link to="/" className="header-logo-link" onClick={handleLogoClick} aria-label="Suntra — на главную">

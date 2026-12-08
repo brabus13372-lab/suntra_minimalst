@@ -57,6 +57,19 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 20px 44px rgba(0, 0, 0, 0.55);
 
+  /* Semantic Validation */
+  --error-on-dark: #ff7b7b;
+  --error-border-dark: rgba(255, 123, 123, 0.72);
+  --error-bg-dark: rgba(255, 123, 123, 0.08);
+  --error-on-light: #c9342a;
+  --error-border-light: rgba(201, 52, 42, 0.65);
+
+  /* Unified Geometry & Proportions */
+  --radius-btn: 10px;
+  --radius-pill: 999px;
+  --btn-min-h: 44px;
+  --btn-min-h-compact: 38px;
+
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;

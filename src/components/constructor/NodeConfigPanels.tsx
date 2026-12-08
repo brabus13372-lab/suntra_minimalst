@@ -856,6 +856,10 @@ export function NodeConfigPanels({
               )
             }
           />
+          <div className="ctor-range-bounds">
+            <span>0%</span>
+            <span>25%</span>
+          </div>
         </div>
 
         <div className="ctor-subgroup">

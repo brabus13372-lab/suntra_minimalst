@@ -1,20 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { LaunchDrawer, type DrawerTab } from '../components/constructor/ArchitecturePassport'
 import { ConstructorSimulation } from '../components/constructor/ConstructorSimulation'
 import { GlossaryModal } from '../components/constructor/GlossaryModal'
 import { NodeConfigPanels } from '../components/constructor/NodeConfigPanels'
 import { PageShell } from '../components/layout/PageShell'
 import {
+  CHANNELS,
   CONSTRUCTOR_PRESETS,
+  INTEGRATIONS,
+  buildArchitectureBriefText,
+  buildArchitectureSpecJson,
   computeArchitecturePassport,
   createConfigFromPreset,
+  getPresetById,
   isPresetId,
   type AgentConfig,
   type ConstructorMode,
   type FlowNodeId,
   type PresetId,
 } from '../data/constructor'
+import {
+  loadConstructorDraft,
+  saveConstructorDraft,
+  type ConstructorDraftSnapshot,
+} from '../services/constructorDraft'
 
 const PRESET_SHORT: Record<PresetId, string> = {
   messages: 'Сообщения',
@@ -26,13 +36,24 @@ const PRESET_SHORT: Record<PresetId, string> = {
 }
 
 export function ConstructorPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const presetParam = searchParams.get('preset')
-  const initialPreset: PresetId = isPresetId(presetParam) ? presetParam : 'messages'
+  const restoreDraftRequested = Boolean((location.state as { restoreDraft?: boolean } | null)?.restoreDraft)
 
-  const [config, setConfig] = useState<AgentConfig>(() => createConfigFromPreset(initialPreset, 'basic'))
+  const [config, setConfig] = useState<AgentConfig>(() => {
+    if (isPresetId(presetParam) && !restoreDraftRequested) {
+      return createConfigFromPreset(presetParam, 'basic')
+    }
+    const saved = loadConstructorDraft()
+    if (saved?.config) {
+      return saved.config
+    }
+    return createConfigFromPreset(isPresetId(presetParam) ? presetParam : 'messages', 'basic')
+  })
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [drawerTab, setDrawerTab] = useState<DrawerTab>('launch')
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('brief')
   const [glossaryOpen, setGlossaryOpen] = useState(false)
 
   useEffect(() => {
@@ -41,7 +62,46 @@ export function ConstructorPage() {
     }
   }, [presetParam]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Keep URL ?preset= in sync when user customizes configuration
+  useEffect(() => {
+    if (config.presetId === 'custom' && searchParams.has('preset')) {
+      setSearchParams({}, { replace: true })
+    }
+  }, [config.presetId, searchParams, setSearchParams])
+
   const passport = useMemo(() => computeArchitecturePassport(config), [config])
+
+  const draftSnapshot = useMemo<ConstructorDraftSnapshot>(() => {
+    const briefText = buildArchitectureBriefText(config, passport)
+    const jsonText = buildArchitectureSpecJson(config, passport)
+    const presetObj = config.presetId === 'custom' ? null : getPresetById(config.presetId)
+    const channelLabels = config.channels.map(
+      (id) => CHANNELS.find((ch) => ch.id === id)?.label ?? id,
+    )
+    const apiLabels = [
+      ...config.integrations.map((id) => INTEGRATIONS.find((item) => item.id === id)?.label ?? id),
+      ...config.customConnectors.map((c) => c.name),
+    ]
+
+    return {
+      config,
+      agentTitle: presetObj?.title ?? null,
+      launchDaysLabel: passport.launchDaysLabel,
+      channelsCount: passport.channelsCount,
+      apiConnectorsCount: passport.apiConnectorsCount,
+      contourLabel: passport.contourLabel,
+      channelLabels,
+      apiLabels,
+      briefText,
+      jsonText,
+      updatedAt: Date.now(),
+    }
+  }, [config, passport])
+
+  // Persist live configuration so navigating to /about never loses assembled agent
+  useEffect(() => {
+    saveConstructorDraft(draftSnapshot)
+  }, [draftSnapshot])
 
   const handleSelectPreset = (presetId: PresetId) => {
     setConfig((prev) => createConfigFromPreset(presetId, prev.mode))
@@ -64,12 +124,34 @@ export function ConstructorPage() {
     setDrawerOpen(true)
   }, [])
 
+  const handleLaunchAgent = useCallback(() => {
+    setDrawerOpen(false)
+    saveConstructorDraft(draftSnapshot)
+    const summary = `${draftSnapshot.launchDaysLabel} · ${draftSnapshot.channelsCount} кан. · ${draftSnapshot.apiConnectorsCount} API · ${draftSnapshot.contourLabel}`
+
+    navigate('/about#contact', {
+      state: {
+        focusForm: true,
+        agent: draftSnapshot.agentTitle,
+        architectureBrief: draftSnapshot.briefText,
+        architectureSummary: summary,
+        architectureJson: draftSnapshot.jsonText,
+        constructorDraft: draftSnapshot,
+        ts: Date.now(),
+      },
+    })
+  }, [draftSnapshot, navigate])
+
+  const scrollToRuntime = useCallback(() => {
+    document.getElementById('ctor-runtime')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
+
   return (
     <PageShell>
       <div className="ctor-page">
         <div className="ctor-container">
           {/* Compact Top Bar */}
-          <header className="ctor-top">
+          <div className="ctor-top">
             <div className="ctor-top-row">
               <h1 className="ctor-title">Конструктор агента</h1>
 
@@ -122,7 +204,7 @@ export function ConstructorPage() {
                 )
               })}
             </div>
-          </header>
+          </div>
 
           {/* 50/50 Split-screen: Left minimal feed, Right sticky live runtime */}
           <div className="ctor-split">
@@ -136,9 +218,27 @@ export function ConstructorPage() {
                 passport={passport}
                 onJumpToSection={handleJumpToSection}
                 onOpenDrawer={handleOpenDrawer}
+                onLaunch={handleLaunchAgent}
               />
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Mobile sticky bar for quick jump back to test-drive & launch */}
+      <div className="ctor-mobile-bar" role="region" aria-label="Действия конструктора">
+        <div className="ctor-mobile-bar-meta">
+          <span>{passport.launchDaysLabel}</span>
+          <span>·</span>
+          <span>{passport.apiConnectorsCount} API</span>
+        </div>
+        <div className="ctor-mobile-bar-actions">
+          <button type="button" className="ctor-mobile-jump" onClick={scrollToRuntime}>
+            ↑ Тест
+          </button>
+          <button type="button" className="ctor-mobile-launch" onClick={handleLaunchAgent}>
+            Запустить →
+          </button>
         </div>
       </div>
 
@@ -146,6 +246,7 @@ export function ConstructorPage() {
         open={drawerOpen}
         initialTab={drawerTab}
         onClose={() => setDrawerOpen(false)}
+        onLaunch={handleLaunchAgent}
         config={config}
         passport={passport}
       />

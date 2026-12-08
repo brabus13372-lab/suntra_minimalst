@@ -31,11 +31,12 @@ export function CaseDetailPage() {
   const handleSimilarRequest = () => {
     const primaryPreset = involvedPresets[0]?.title
     const note = `Интересует похожий сценарий как в кейсе «${item.title}» (${item.industry}, результат: ${item.headlineMetric}).`
-    navigate('/', {
+    navigate('/about#contact', {
       state: {
-        screen: 2,
+        focusForm: true,
         agent: primaryPreset,
         note,
+        ts: Date.now(),
       },
     })
   }
