@@ -3,6 +3,7 @@ import { MotionConfig } from 'framer-motion'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { Header } from './components/layout/Header'
 import { PageTransition } from './components/layout/PageTransition'
+import { ProtectedRoute } from './components/portal/ProtectedRoute'
 import { HomeChromeProvider } from './context/HomeChromeContext'
 import { isPresetId } from './data/constructor'
 
@@ -10,14 +11,17 @@ const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m
 const ConstructorPage = lazy(() =>
   import('./pages/ConstructorPage').then((m) => ({ default: m.ConstructorPage })),
 )
-const CasesPage = lazy(() => import('./pages/CasesPage').then((m) => ({ default: m.CasesPage })))
-const CaseDetailPage = lazy(() => import('./pages/CaseDetailPage').then((m) => ({ default: m.CaseDetailPage })))
 const ProcessSecurityPage = lazy(() =>
   import('./pages/ProcessSecurityPage').then((m) => ({ default: m.ProcessSecurityPage })),
 )
-const RoiPage = lazy(() => import('./pages/RoiPage').then((m) => ({ default: m.RoiPage })))
+const AuditLabPage = lazy(() => import('./pages/AuditLabPage').then((m) => ({ default: m.AuditLabPage })))
 const AboutContactPage = lazy(() => import('./pages/AboutContactPage').then((m) => ({ default: m.AboutContactPage })))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
+const ConsentPage = lazy(() => import('./pages/ConsentPage').then((m) => ({ default: m.ConsentPage })))
+const PortalLoginPage = lazy(() =>
+  import('./pages/PortalLoginPage').then((m) => ({ default: m.PortalLoginPage })),
+)
+const PortalPage = lazy(() => import('./pages/PortalPage').then((m) => ({ default: m.PortalPage })))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
 
 function AgentPresetRedirect() {
@@ -51,22 +55,6 @@ function AnimatedRoutes() {
           <Route path="/agents" element={<Navigate to="/constructor" replace />} />
           <Route path="/agents/:id" element={<AgentPresetRedirect />} />
           <Route
-            path="/cases"
-            element={
-              <PageTransition title="Кейсы — Suntra">
-                <CasesPage />
-              </PageTransition>
-            }
-          />
-          <Route
-            path="/cases/:slug"
-            element={
-              <PageTransition>
-                <CaseDetailPage />
-              </PageTransition>
-            }
-          />
-          <Route
             path="/process"
             element={
               <PageTransition title="Процесс и безопасность — Suntra">
@@ -75,13 +63,14 @@ function AnimatedRoutes() {
             }
           />
           <Route
-            path="/roi"
+            path="/audit"
             element={
-              <PageTransition title="ROI-калькулятор — Suntra">
-                <RoiPage />
+              <PageTransition title="Диагностика контура и контроль — Suntra">
+                <AuditLabPage />
               </PageTransition>
             }
           />
+          <Route path="/roi" element={<Navigate to="/audit" replace />} />
           <Route
             path="/about"
             element={
@@ -93,11 +82,38 @@ function AnimatedRoutes() {
           <Route
             path="/privacy"
             element={
-              <PageTransition title="Политика конфиденциальности — Suntra">
+              <PageTransition title="Политика обработки персональных данных — Suntra">
                 <PrivacyPage />
               </PageTransition>
             }
           />
+          <Route
+            path="/consent"
+            element={
+              <PageTransition title="Согласие на обработку персональных данных — Suntra">
+                <ConsentPage />
+              </PageTransition>
+            }
+          />
+          <Route
+            path="/portal/login"
+            element={
+              <PageTransition title="Вход в кабинет — Suntra">
+                <PortalLoginPage />
+              </PageTransition>
+            }
+          />
+          <Route
+            path="/portal"
+            element={
+              <ProtectedRoute>
+                <PageTransition title="Личный кабинет — Suntra">
+                  <PortalPage />
+                </PageTransition>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/portal/*" element={<Navigate to="/portal" replace />} />
           <Route
             path="*"
             element={

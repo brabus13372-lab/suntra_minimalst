@@ -28,17 +28,17 @@ export function formatFileSize(bytes: number): string {
 }
 
 export function buildLeadText(payload: LeadPayload): string {
-  const lines: string[] = ['Заявка с сайта Suntra', '']
+  const lines: string[] = ['Запрос на внедрение · Suntra', '']
   const name = payload.name.trim()
   const contact = payload.contact.trim()
   const idea = payload.idea.trim()
 
-  if (name) lines.push(`Имя: ${name}`)
-  if (contact) lines.push(`Контакт: ${contact}`)
+  if (name) lines.push(`Контактное лицо: ${name}`)
+  if (contact) lines.push(`Способ связи: ${contact}`)
   if (payload.selectedAgent) lines.push(`Направление: ${payload.selectedAgent}`)
   if (idea) lines.push(`Задача: ${idea}`)
   if (payload.file) {
-    lines.push(`Файл: ${payload.file.name} (${formatFileSize(payload.file.size)})`)
+    lines.push(`Вложение: ${payload.file.name} (${formatFileSize(payload.file.size)})`)
   }
   if (payload.architectureBrief?.trim()) {
     lines.push('', payload.architectureBrief.trim())
@@ -58,7 +58,7 @@ export function buildLeadTelegramUrl(baseUrl: string, payload: LeadPayload): str
 }
 
 export function buildLeadMailto(email: string, payload: LeadPayload): string {
-  const subjectParts = ['Заявка с сайта Suntra']
+  const subjectParts = ['Запрос на внедрение · Suntra']
   if (payload.selectedAgent) subjectParts.push(payload.selectedAgent)
   if (payload.name.trim()) subjectParts.push(payload.name.trim())
 
@@ -72,7 +72,7 @@ export async function submitLead(payload: LeadPayload): Promise<LeadSubmitResult
     return {
       ok: false,
       code: 'validation',
-      error: 'Заполните имя и удобный способ связи.',
+      error: 'Укажите имя и контактные данные для обратной связи.',
     }
   }
 
@@ -80,7 +80,7 @@ export async function submitLead(payload: LeadPayload): Promise<LeadSubmitResult
     return {
       ok: false,
       code: 'validation',
-      error: 'Файл превышает 10 МБ. Прикрепите более лёгкий документ или отправьте ссылку в описании.',
+      error: 'Размер файла превышает 10 МБ. Прикрепите файл меньшего объёма или укажите ссылку в тексте запроса.',
     }
   }
 
@@ -90,7 +90,7 @@ export async function submitLead(payload: LeadPayload): Promise<LeadSubmitResult
     return {
       ok: false,
       code: 'unconfigured',
-      error: 'Бриф собран и готов к отправке в Telegram. Текст заявки уже подставлен в сообщение.',
+      error: 'Бриф сформирован и готов к отправке через Telegram. Текст запроса уже подставлен в сообщение.',
     }
   }
 
@@ -125,7 +125,7 @@ export async function submitLead(payload: LeadPayload): Promise<LeadSubmitResult
     return {
       ok: true,
       mode: 'remote',
-      message: 'Заявка принята. Свяжемся с вами в течение 2 часов и предложим архитектуру агента.',
+      message: 'Запрос принят. Профильный архитектор свяжется с вами в течение 2 рабочих часов.',
     }
   } catch {
     return {

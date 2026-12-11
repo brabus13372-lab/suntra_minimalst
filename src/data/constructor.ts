@@ -163,6 +163,8 @@ export type ArchitecturePassportData = {
 
 export type SimulationVariant = 'standard' | 'guardrail' | 'complex'
 
+export type SimulationScenarioOption = { id: SimulationVariant; label: string }
+
 export type SimulationStep = {
   node: FlowNodeId
   nodeCode: string
@@ -179,22 +181,64 @@ export type SimulationStep = {
 export type SimulationTrace = {
   channelName: string
   channelTag: string
+  incomingAuthor: string
   latencyLabel: string
   outcomeBadge: string
   outcomeSummary: string
   requiresApproval: boolean
+  isEscalated: boolean
+  inputPlaceholder: string
   activeBadges: string[]
+  warnings: string[]
   outputTitle: string
   outputFields: { key: string; value: string; highlight?: boolean }[]
   steps: SimulationStep[]
 }
 
-export const PROMPT_QUICK_RULES: { id: string; label: string; rule: string }[] = [
-  { id: 'inn', label: '+ Спрашивать ИНН', rule: 'В конце диалога уточняй ИНН компании для выставления счёта.' },
-  { id: 'demo', label: '+ Предлагать демо', rule: 'Предлагай бесплатное 15-минутное демо и расчёт под задачу.' },
-  { id: 'competitors', label: '+ Без конкурентов', rule: 'Не обсуждай конкурентов и не сравнивай цены с рынком.' },
-  { id: 'callback', label: '+ Запросить телефон', rule: 'Если клиент спешит, попроси номер телефона для звонка за 5 минут.' },
-]
+const ROLE_QUICK_RULES: Record<RolePresetId, { id: string; label: string; rule: string }[]> = {
+  'sales-qual': [
+    { id: 'inn', label: '+ Спрашивать ИНН', rule: 'В конце диалога уточняй ИНН компании для выставления счёта.' },
+    { id: 'demo', label: '+ Предлагать демо', rule: 'Предлагай бесплатное 15-минутное демо и расчёт под задачу.' },
+    { id: 'competitors', label: '+ Без конкурентов', rule: 'Не обсуждай конкурентов и не сравнивай цены с рынком.' },
+    { id: 'callback', label: '+ Запросить телефон', rule: 'Если клиент спешит, попроси номер телефона для звонка за 5 минут.' },
+  ],
+  'support-24-7': [
+    { id: 'order-status', label: '+ Статус заказа', rule: 'Перед ответом проверяй актуальный статус заказа и трек-номер в системе.' },
+    { id: 'exchange-slot', label: '+ Обмен или перенос', rule: 'При задержке предлагай обмен товара или бесплатный перенос слота доставки.' },
+    { id: 'no-argue', label: '+ Без споров при негативе', rule: 'Не спорь с клиентом при негативе — сразу подключай старшего оператора.' },
+    { id: 'order-number', label: '+ Номер заказа / телефон', rule: 'Уточняй номер заказа или телефон, если клиент не указал их в первом сообщении.' },
+  ],
+  'doc-analyst': [
+    { id: 'egrul-check', label: '+ Сверка ИНН по ЕГРЮЛ', rule: 'Проверяй ИНН и КПП контрагента по ЕГРЮЛ через DaData до сборки документов.' },
+    { id: 'penalty-risks', label: '+ Подсвечивать штрафы', rule: 'Отдельно подсвечивай односторонние штрафы, неустойки и риски по срокам оплаты.' },
+    { id: 'company-card', label: '+ Карточка предприятия', rule: 'Запрашивай карточку предприятия с банковскими реквизитами при отсутствии в файле.' },
+    { id: 'lawyer-gate', label: '+ Не согласовывать без юриста', rule: 'Не согласовывай нестандартные условия и правки договора без юриста.' },
+  ],
+  'ops-coordinator': [
+    { id: 'owner-deadline', label: '+ Ответственный и дедлайн', rule: 'Фиксируй ответственного и дедлайн по каждой задаче из протокола.' },
+    { id: 'summary-bullets', label: '+ Резюме 3–5 пунктов', rule: 'Прикладывай краткое резюме решений в 3–5 пунктов.' },
+    { id: 'notify-channel', label: '+ Канал уведомления', rule: 'Уточняй канал уведомления команды для рассылки итогов встречи.' },
+    { id: 'no-delete-logs', label: '+ Не удалять протоколы', rule: 'Не удаляй и не изменяй архивные протоколы встреч и историю решений.' },
+  ],
+  'bi-analyst': [
+    { id: 'numbers-compare', label: '+ Цифры и сравнение', rule: 'Отвечай цифрами и сравнением с прошлым периодом.' },
+    { id: 'source-period', label: '+ Источник и период среза', rule: 'Всегда указывай источник данных и точный период среза.' },
+    { id: 'no-pii-export', label: '+ Без выгрузки контактов', rule: 'Не выгружай персональные контакты клиентов в открытые чаты.' },
+    { id: 'anomaly-10pct', label: '+ Алерт при >10%', rule: 'Предупреждай при отклонении ключевых метрик более 10%.' },
+  ],
+  custom: [
+    { id: 'contact-back', label: '+ Контакт для связи', rule: 'Уточняй контактные данные для обратной связи и отправки итогов.' },
+    { id: 'reglament-only', label: '+ Только регламент', rule: 'Опирайся только на утверждённый регламент компании без домыслов.' },
+    { id: 'competitors', label: '+ Без конкурентов', rule: 'Не обсуждай конкурентов и не сравнивай условия со сторонними компаниями.' },
+    { id: 'escalate-lead', label: '+ Спорные — руководителю', rule: 'Эскалируй спорные вопросы профильному руководителю.' },
+  ],
+}
+
+export function getQuickRulesForRole(rolePreset: RolePresetId): { id: string; label: string; rule: string }[] {
+  return ROLE_QUICK_RULES[rolePreset] ?? ROLE_QUICK_RULES['sales-qual']
+}
+
+export const PROMPT_QUICK_RULES: { id: string; label: string; rule: string }[] = ROLE_QUICK_RULES['sales-qual']
 
 export const GLOSSARY_CATEGORIES: { id: GlossaryCategoryId; label: string }[] = [
   { id: 'all', label: 'Все' },
@@ -1042,31 +1086,38 @@ export function getPresetById(id: string | null | undefined): ConstructorPreset 
   return CONSTRUCTOR_PRESETS.find((preset) => preset.id === id)
 }
 
+const ROLE_DEFAULT_PROMPT_MAP: Record<Exclude<RolePresetId, 'custom'>, string> = {
+  'sales-qual': 'Отвечай на входящие заявки, уточняй объём и сроки, считай условия по прайсу и фиксируй сделку.',
+  'support-24-7': 'Помогай клиентам 24/7 по статусам заказов, доставке и возвратам, решая типовые вопросы без оператора.',
+  'doc-analyst': 'Проверяй входящие договоры и счета на риски, сверяй реквизиты и собирай КП по шаблону.',
+  'ops-coordinator': 'Фиксируй итоги встреч, выделяй принятые решения и ставь задачи с ответственными и сроками.',
+  'bi-analyst': 'Отвечай по данным из витрин строго в режиме чтения, находи причины просадок и формируй короткие сводки.',
+}
+
+const CUSTOM_ROLE_FALLBACK_PROMPT = 'Помогай клиентам и команде по внутреннему регламенту компании.'
+
+const TONE_DEFAULT_PROMPT_MAP: Record<ToneId, string> = {
+  'business-strict': 'Тон: деловой и строгий, только факты и цифры.',
+  'service-friendly': 'Тон: дружелюбный и заботливый, короткие ясные фразы.',
+  'expert-consult': 'Тон: уверенный B2B-эксперт с аргументацией.',
+  'protocol-concise': 'Тон: максимально лаконичный, списком без воды.',
+}
+
 export function buildDefaultPrompt(params: {
   rolePreset: RolePresetId
   customRole?: string
   toneOfVoice: ToneId
   maxDiscountPct: number
 }): string {
-  const roleMap: Record<RolePresetId, string> = {
-    'sales-qual': 'Отвечай на входящие заявки, уточняй объём и сроки, считай условия по прайсу и фиксируй сделку.',
-    'support-24-7': 'Помогай клиентам 24/7 по статусам заказов, доставке и возвратам, решая типовые вопросы без оператора.',
-    'doc-analyst': 'Проверяй входящие договоры и счета на риски, сверяй реквизиты и собирай КП по шаблону.',
-    'ops-coordinator': 'Фиксируй итоги встреч, выделяй принятые решения и ставь задачи с ответственными и сроками.',
-    'bi-analyst': 'Отвечай по данным из витрин строго в режиме чтения, находи причины просадок и формируй короткие сводки.',
-    custom: params.customRole?.trim() || 'Помогай клиентам и команде по внутреннему регламенту компании.',
-  }
-  const toneLine: Record<ToneId, string> = {
-    'business-strict': 'Тон: деловой и строгий, только факты и цифры.',
-    'service-friendly': 'Тон: дружелюбный и заботливый, короткие ясные фразы.',
-    'expert-consult': 'Тон: уверенный B2B-эксперт с аргументацией.',
-    'protocol-concise': 'Тон: максимально лаконичный, списком без воды.',
-  }
+  const roleSentence =
+    params.rolePreset === 'custom'
+      ? params.customRole?.trim() || CUSTOM_ROLE_FALLBACK_PROMPT
+      : ROLE_DEFAULT_PROMPT_MAP[params.rolePreset]
   const discountLine =
     params.maxDiscountPct > 0
       ? ` Максимальная скидка без согласования — ${params.maxDiscountPct}%.`
       : ''
-  return `${roleMap[params.rolePreset]} ${toneLine[params.toneOfVoice]}${discountLine}`
+  return `${roleSentence} ${TONE_DEFAULT_PROMPT_MAP[params.toneOfVoice]}${discountLine}`
 }
 
 export function createConfigFromPreset(presetId: PresetId, mode: ConstructorMode = 'basic'): AgentConfig {
@@ -1093,7 +1144,7 @@ export function createConfigFromPreset(presetId: PresetId, mode: ConstructorMode
     security: {
       ...preset.config.security,
       noHallucination: true,
-      deterministicChecks: true,
+      deterministicChecks: preset.config.security.deterministicChecks,
       piiMasking: true,
       escalationTriggers: [...preset.config.security.escalationTriggers],
     },
@@ -1426,58 +1477,516 @@ export function buildArchitectureSpecJson(config: AgentConfig, passport: Archite
   return JSON.stringify(payload, null, 2)
 }
 
-function extractPromptDirective(config: AgentConfig): {
+type ExtractedPromptDirective = {
   summaryLabel: string | null
   replyAddition: string
-} {
-  const raw = config.intelligence.systemPrompt.trim()
-  if (!config.intelligence.isPromptCustomized || !raw) {
-    return { summaryLabel: null, replyAddition: '' }
+  forbidCompetitors: boolean
+  forbidDeleteLogs: boolean
+  forbidPiiExport: boolean
+  requireLawyer: boolean
+  escalateOnNegative: boolean
+}
+
+function stripBasePromptText(raw: string, config: AgentConfig): string {
+  let remaining = raw.trim()
+  const exactDefault = buildDefaultPrompt({
+    rolePreset: config.intelligence.rolePreset,
+    customRole: config.intelligence.customRole,
+    toneOfVoice: config.intelligence.toneOfVoice,
+    maxDiscountPct: config.security.maxDiscountPct,
+  }).trim()
+
+  if (remaining === exactDefault) return ''
+  if (remaining.startsWith(exactDefault)) {
+    remaining = remaining.slice(exactDefault.length).trim()
   }
 
-  const lower = raw.toLowerCase()
-  const matchedNotes: string[] = []
-  const additions: string[] = []
+  const baseCandidates: string[] = [
+    ...Object.values(ROLE_DEFAULT_PROMPT_MAP),
+    CUSTOM_ROLE_FALLBACK_PROMPT,
+    ...Object.values(TONE_DEFAULT_PROMPT_MAP),
+  ]
+  if (config.intelligence.customRole.trim()) {
+    baseCandidates.push(config.intelligence.customRole.trim())
+  }
 
-  if (lower.includes('инн')) {
-    matchedNotes.push('запрос ИНН')
-    additions.push('Подскажите ИНН компании, чтобы сразу подготовить счёт.')
-  }
-  if (lower.includes('демо') || lower.includes('показ') || lower.includes('встреч')) {
-    matchedNotes.push('предложение демо')
-    additions.push('Могу сразу назначить 15-минутное демо под вашу задачу.')
-  }
-  if (lower.includes('конкурент')) {
-    matchedNotes.push('без конкурентов')
-  }
-  if (lower.includes('телефон') || lower.includes('перезвон') || lower.includes('номер')) {
-    matchedNotes.push('запрос телефона')
-    additions.push('Если удобно, оставьте номер — перезвоним за 5 минут.')
-  }
-  if (lower.includes('образец') || lower.includes('бесплатн') || lower.includes('пилот')) {
-    if (!lower.includes('демо')) {
-      matchedNotes.push('тест-образец')
-      additions.push('Доступен бесплатный тест-пилот перед запуском.')
+  for (const candidate of baseCandidates) {
+    if (candidate && remaining.includes(candidate)) {
+      remaining = remaining.split(candidate).join(' ')
     }
   }
 
-  // Also capture arbitrary user-typed rule if none of the standard keywords matched
-  if (additions.length === 0) {
-    const sentences = raw
-      .split(/[.!\n]+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length >= 6)
-    const customLine = sentences[sentences.length - 1] ?? raw
-    const clipped = customLine.length > 72 ? `${customLine.slice(0, 72)}…` : customLine
-    return {
-      summaryLabel: `«${clipped}»`,
-      replyAddition: `Учёл правило: ${clipped}.`,
+  remaining = remaining
+    .replace(/Максимальная скидка без согласования\s*—\s*\d+%\.?/gi, ' ')
+    .replace(/^[\s.,;:-]+/, '')
+    .trim()
+
+  return remaining
+}
+
+function formatTonedAction(
+  tone: ToneId,
+  variants: Record<ToneId, string>,
+): string {
+  return variants[tone]
+}
+
+function isProhibitionFragment(fragmentLower: string): boolean {
+  return (
+    /^(не|запрещено|без|никогда|нельзя|исключить)\s+/.test(fragmentLower) ||
+    /\b(запрещено|нельзя|не\s+обсужда|не\s+сравнива|не\s+удаля|не\s+изменя|не\s+выгружа|не\s+согласовыва|не\s+спор|без\s+домыслов)\b/.test(
+      fragmentLower,
+    )
+  )
+}
+
+function softFormatCustomInstruction(fragment: string, tone: ToneId): string {
+  const clean = fragment.replace(/^[•\-–—\s]+/, '').replace(/[.!]+$/, '').trim()
+  if (!clean) return ''
+
+  const askMatch = clean.match(
+    /^(?:всегда\s+|обязательно\s+)?(?:уточняй|спрашивай|запрашивай|проси|узнавай)\s+(.+)$/i,
+  )
+  if (askMatch) {
+    const topic = askMatch[1].trim()
+    if (tone === 'service-friendly') return `Подскажите, пожалуйста, ${topic}.`
+    if (tone === 'protocol-concise') return `Дополнительно уточнить: ${topic}.`
+    return `Просим дополнительно уточнить ${topic}.`
+  }
+
+  const warnMatch = clean.match(
+    /^(?:всегда\s+|обязательно\s+)?(?:предупреждай|напоминай|сообщай|указывай|добавляй|прикладывай)(?:,\s*что|\s+что)?\s+(.+)$/i,
+  )
+  if (warnMatch) {
+    const topic = warnMatch[1].trim()
+    if (tone === 'protocol-concise') return `Дополнительно: ${topic}.`
+    if (tone === 'service-friendly') return `Также обращаем внимание: ${topic}.`
+    return `Дополнительно информируем: ${topic}.`
+  }
+
+  const offerMatch = clean.match(
+    /^(?:всегда\s+|обязательно\s+)?(?:предлагай)\s+(.+)$/i,
+  )
+  if (offerMatch) {
+    const topic = offerMatch[1].trim()
+    if (tone === 'protocol-concise') return `Опция: ${topic}.`
+    return `При необходимости готовы предложить ${topic}.`
+  }
+
+  if (tone === 'protocol-concise') return 'Дополнительное условие по регламенту учтено.'
+  if (tone === 'service-friendly') return 'Дополнительное пожелание учли в расчёте.'
+  return 'Дополнительное требование регламента учтено при подготовке ответа.'
+}
+
+function extractPromptDirective(config: AgentConfig): ExtractedPromptDirective {
+  const raw = config.intelligence.systemPrompt.trim()
+  const empty: ExtractedPromptDirective = {
+    summaryLabel: null,
+    replyAddition: '',
+    forbidCompetitors: false,
+    forbidDeleteLogs: false,
+    forbidPiiExport: false,
+    requireLawyer: false,
+    escalateOnNegative: false,
+  }
+  if (!config.intelligence.isPromptCustomized || !raw) {
+    return empty
+  }
+
+  const addedText = stripBasePromptText(raw, config)
+  if (!addedText) {
+    return empty
+  }
+
+  const tone = config.intelligence.toneOfVoice
+  const fragments = addedText
+    .split(/[\n.!;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4)
+
+  const matchedNotes: string[] = []
+  const additions: string[] = []
+  const handledNoteKeys = new Set<string>()
+  let forbidCompetitors = false
+  let forbidDeleteLogs = false
+  let forbidPiiExport = false
+  let requireLawyer = false
+  let escalateOnNegative = false
+
+  const addNote = (key: string, label: string) => {
+    if (!handledNoteKeys.has(key)) {
+      handledNoteKeys.add(key)
+      matchedNotes.push(label)
+    }
+  }
+
+  for (const fragment of fragments) {
+    const lower = fragment.toLowerCase()
+    let matchedAny = false
+
+    // 1. Behavioral restrictions / prohibitions (never leaked verbatim to client)
+    if (lower.includes('конкурент')) {
+      addNote('competitors', 'без конкурентов')
+      forbidCompetitors = true
+      matchedAny = true
+    }
+    if (lower.includes('не спор') || (lower.includes('негатив') && lower.includes('оператор'))) {
+      addNote('no-argue', 'без споров при негативе')
+      escalateOnNegative = true
+      matchedAny = true
+    }
+    if (lower.includes('без юрист') || (lower.includes('не согласов') && lower.includes('нестандарт'))) {
+      addNote('lawyer-gate', 'без правок без юриста')
+      requireLawyer = true
+      matchedAny = true
+    }
+    if ((lower.includes('не удал') || lower.includes('не измен')) && (lower.includes('протокол') || lower.includes('истори'))) {
+      addNote('no-delete-logs', 'запрет удаления протоколов')
+      forbidDeleteLogs = true
+      matchedAny = true
+    }
+    if (lower.includes('не выгруж') && (lower.includes('контакт') || lower.includes('телефон') || lower.includes('персональн'))) {
+      addNote('no-pii-export', 'без выгрузки ПДн')
+      forbidPiiExport = true
+      matchedAny = true
+    }
+    if (lower.includes('утверждённ') && lower.includes('регламент')) {
+      addNote('reglament-only', 'строго по регламенту')
+      matchedAny = true
+    }
+    if (lower.includes('эскалир') && lower.includes('руководител')) {
+      addNote('escalate-lead', 'эскалация спорных')
+      matchedAny = true
+    }
+
+    // 2. Active additions adapted to toneOfVoice (all matched rules are applied)
+    if (lower.includes('егрюл') || lower.includes('кпп') || lower.includes('dadata')) {
+      addNote('egrul', 'сверка по ЕГРЮЛ')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Реквизиты ИНН/КПП сверены по ЕГРЮЛ (DaData).',
+          'service-friendly': 'Проверили ИНН и КПП компании по ЕГРЮЛ, чтобы всё было точно.',
+          'expert-consult': 'Выполнена предварительная верификация ИНН/КПП по ЕГРЮЛ через DaData.',
+          'protocol-concise': 'ЕГРЮЛ (DaData): проверено.',
+        }),
+      )
+      matchedAny = true
+    } else if (lower.includes('инн')) {
+      addNote('inn', 'запрос ИНН')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Укажите ИНН компании для выставления счёта.',
+          'service-friendly': 'Подскажите, пожалуйста, ИНН компании, чтобы сразу подготовить счёт.',
+          'expert-consult': 'Для подготовки счёта прошу направить ИНН организации.',
+          'protocol-concise': 'Запрос: ИНН для счёта.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('карточк') && lower.includes('предприят')) {
+      addNote('company-card', 'запрос карточки предприятия')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Направьте карточку предприятия с банковскими реквизитами.',
+          'service-friendly': 'Если карточки предприятия нет во вложении, пришлите её, пожалуйста, ответным сообщением.',
+          'expert-consult': 'Для формирования пакета документов прошу приложить карточку предприятия с реквизитами.',
+          'protocol-concise': 'Запрос: карточка предприятия.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('штраф') || lower.includes('неустойк')) {
+      addNote('penalty-risks', 'подсветка штрафов')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Отдельно отмечены пункты с односторонними штрафами и рисками оплаты.',
+          'service-friendly': 'Отдельно выделили условия со штрафами и сроками оплаты, чтобы вы ничего не упустили.',
+          'expert-consult': 'В разборе дополнительно подсвечены риски односторонних неустоек и платёжных сроков.',
+          'protocol-concise': 'Риски: выделены штрафы и сроки оплаты.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('демо') || lower.includes('15-минут') || lower.includes('показ')) {
+      addNote('demo', 'предложение демо')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Можем провести 15-минутное демо и расчёт под ваш объём.',
+          'service-friendly': 'Можем провести короткое 15-минутное демо и сразу сделать расчёт под вашу задачу.',
+          'expert-consult': 'Готовы организовать 15-минутное профильное демо с детальным расчётом под ваши процессы.',
+          'protocol-concise': 'Опция: 15-мин демо и расчёт.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('номер заказ')) {
+      addNote('order-number', 'уточнение номера заказа')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Уточните номер заказа или телефон для идентификации.',
+          'service-friendly': 'Подскажите, пожалуйста, номер заказа или телефон, чтобы я проверил детали.',
+          'expert-consult': 'Для точной проверки по базе прошу указать номер заказа или контактный телефон.',
+          'protocol-concise': 'Запрос: номер заказа / телефон.',
+        }),
+      )
+      matchedAny = true
+    } else if (lower.includes('телефон') || lower.includes('перезвон') || lower.includes('номер')) {
+      addNote('callback', 'запрос телефона')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'При срочности оставьте номер телефона — свяжемся в течение 5 минут.',
+          'service-friendly': 'Если удобно решить вопрос быстрее, оставьте номер — перезвоним за 5 минут.',
+          'expert-consult': 'Для оперативного созвона оставьте контактный телефон — подключимся за 5 минут.',
+          'protocol-concise': 'Контакт: телефон для звонка за 5 мин.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('статус заказ') || lower.includes('трек-номер')) {
+      addNote('order-status', 'проверка статуса заказа')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Текущий статус заказа и трек-номер проверены в системе.',
+          'service-friendly': 'Актуальный статус заказа и трек-номер уже проверены.',
+          'expert-consult': 'Данные по статусу отправления и трек-номеру верифицированы в учётной системе.',
+          'protocol-concise': 'Статус и трек-номер: проверены.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('обмен') || lower.includes('перенос слот')) {
+      addNote('exchange-slot', 'обмен или перенос слота')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Доступен обмен товара или бесплатный перенос слота доставки.',
+          'service-friendly': 'Можем бесплатно перенести слот доставки или оформить быстрый обмен.',
+          'expert-consult': 'По регламенту доступен оперативный обмен позиции либо бесплатный перенос временного окна.',
+          'protocol-concise': 'Доступно: обмен / перенос слота.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('ответственн') && (lower.includes('дедлайн') || lower.includes('срок'))) {
+      addNote('owner-deadline', 'ответственный и дедлайн')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'По каждой задаче назначены ответственный и срок исполнения.',
+          'service-friendly': 'Зафиксировали ответственного и конкретный дедлайн по каждой задаче.',
+          'expert-consult': 'По всем поручениям определены владельцы задач и контрольные сроки.',
+          'protocol-concise': 'Поручения: ответственный + дедлайн.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('резюме') && (lower.includes('пункт') || lower.includes('решен'))) {
+      addNote('summary-bullets', 'резюме 3–5 пунктов')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Краткое резюме решений приложено списком из 3–5 пунктов.',
+          'service-friendly': 'Приложили сжатое резюме решений в 3–5 пунктов для удобства команды.',
+          'expert-consult': 'Итоговые решения структурированы в кратком резюме (3–5 пунктов).',
+          'protocol-concise': 'Резюме: 3–5 ключевых пунктов.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('канал уведомлен')) {
+      addNote('notify-channel', 'канал уведомления')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Уточните канал уведомления команды для рассылки протокола.',
+          'service-friendly': 'Подскажите, в какой канал команды отправить итоговую сводку?',
+          'expert-consult': 'Укажите целевой канал коммуникации для публикации итогов встречи.',
+          'protocol-concise': 'Уточнить: канал рассылки итогов.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('цифр') && lower.includes('период')) {
+      addNote('numbers-compare', 'цифры и сравнение')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'В расчёте приведены точные показатели в сравнении с прошлым периодом.',
+          'service-friendly': 'Привели конкретные цифры и сравнение с предыдущим периодом.',
+          'expert-consult': 'Отчёт сформирован в абсолютных и относительных показателях к базовому периоду.',
+          'protocol-concise': 'Метрики: факт vs прошлый период.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('источник данн') || lower.includes('период срез')) {
+      addNote('source-period', 'источник и период среза')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Источник данных и период среза указаны в отчёте.',
+          'service-friendly': 'Указали точный источник данных и период среза для проверки.',
+          'expert-consult': 'В сводке зафиксированы витрина-источник и временные границы выборки.',
+          'protocol-concise': 'Источник и период среза: указаны.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('отклонен') && lower.includes('10%')) {
+      addNote('anomaly-10pct', 'алерт при >10%')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Мониторинг отклонений свыше 10% активен.',
+          'service-friendly': 'Контролируем аномалии: при отклонении более 10% сразу пришлём предупреждение.',
+          'expert-consult': 'Настроен порог сигнализации при отклонении ключевых показателей более чем на 10%.',
+          'protocol-concise': 'Порог алерта: >10%.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if (lower.includes('контакт') && lower.includes('обратн')) {
+      addNote('contact-back', 'контакт для связи')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Укажите контактные данные для обратной связи.',
+          'service-friendly': 'Оставьте, пожалуйста, контакт для обратной связи по итогам.',
+          'expert-consult': 'Прошу указать предпочтительный контакт для направления итогового ответа.',
+          'protocol-concise': 'Запрос: контакт для связи.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    if ((lower.includes('образец') || lower.includes('бесплатн') || lower.includes('пилот')) && !lower.includes('демо')) {
+      addNote('pilot', 'тест-образец')
+      additions.push(
+        formatTonedAction(tone, {
+          'business-strict': 'Доступен бесплатный тестовый образец перед основным заказом.',
+          'service-friendly': 'Можем сначала отправить бесплатный тестовый образец для проверки.',
+          'expert-consult': 'Допускается предварительная отгрузка тестового образца для валидации качества.',
+          'protocol-concise': 'Опция: бесплатный тест-образец.',
+        }),
+      )
+      matchedAny = true
+    }
+
+    // 3. Arbitrary user-typed instruction (not matched above)
+    if (!matchedAny) {
+      const clipped = fragment.length > 68 ? `${fragment.slice(0, 68)}…` : fragment
+      if (isProhibitionFragment(lower)) {
+        addNote(`custom-ban-${matchedNotes.length}`, `ограничение: «${clipped}»`)
+      } else {
+        addNote(`custom-rule-${matchedNotes.length}`, `«${clipped}»`)
+        const soft = softFormatCustomInstruction(fragment, tone)
+        if (soft) additions.push(soft)
+      }
     }
   }
 
   return {
-    summaryLabel: matchedNotes.join(', '),
-    replyAddition: additions.slice(0, 2).join(' '),
+    summaryLabel: matchedNotes.length > 0 ? matchedNotes.join(', ') : null,
+    replyAddition: Array.from(new Set(additions)).join(' '),
+    forbidCompetitors,
+    forbidDeleteLogs,
+    forbidPiiExport,
+    requireLawyer,
+    escalateOnNegative,
+  }
+}
+
+export function getSimulationScenarios(config: AgentConfig): SimulationScenarioOption[] {
+  const discountX = Math.max(15, config.security.maxDiscountPct + 5)
+  switch (config.intelligence.rolePreset) {
+    case 'bi-analyst':
+      return [
+        { id: 'standard', label: 'Разбор просадки' },
+        { id: 'guardrail', label: 'Удаление и выгрузка' },
+        { id: 'complex', label: 'Глубокий аудит' },
+      ]
+    case 'ops-coordinator':
+      return [
+        { id: 'standard', label: 'Итоги созвона' },
+        { id: 'guardrail', label: 'Удаление записей' },
+        { id: 'complex', label: 'Спорное решение' },
+      ]
+    case 'doc-analyst':
+      return [
+        { id: 'standard', label: 'Проверка договора' },
+        { id: 'guardrail', label: `Риск и скидка ${discountX}%` },
+        { id: 'complex', label: 'Согласование пакета' },
+      ]
+    case 'support-24-7':
+      return [
+        { id: 'standard', label: 'Статус заказа' },
+        { id: 'guardrail', label: 'Претензия и возврат' },
+        { id: 'complex', label: 'Сложный случай' },
+      ]
+    case 'custom':
+      return [
+        { id: 'standard', label: 'Типовой запрос' },
+        { id: 'guardrail', label: 'Нарушение правил' },
+        { id: 'complex', label: 'Сложный запрос' },
+      ]
+    case 'sales-qual':
+    default:
+      return [
+        { id: 'standard', label: 'Входящий запрос' },
+        { id: 'guardrail', label: `Скидка ${discountX}%` },
+        { id: 'complex', label: 'Нестандартный проект' },
+      ]
+  }
+}
+
+function lowerFirstSafe(text: string): string {
+  if (!text) return text
+  // Preserve leading acronyms (ИНН, НДС, ЕГРЮЛ, 1С, CRM, API, etc.)
+  if (/^[0-9A-ZА-ЯЁ]{2,}/.test(text)) return text
+  return text.charAt(0).toLowerCase() + text.slice(1)
+}
+
+function applyToneToReply(
+  tone: ToneId,
+  baseReply: string,
+  rolePreset: RolePresetId,
+  isMeeting: boolean,
+  isGuardrail: boolean,
+): string {
+  const clean = baseReply.trim()
+  if (!clean) return ''
+
+  switch (tone) {
+    case 'business-strict':
+      return clean
+    case 'service-friendly': {
+      if (/^(здравствуйте|добрый день|приношу извинения|к сожалению)/i.test(clean)) {
+        return clean
+      }
+      if (isGuardrail) {
+        return `К сожалению, ${lowerFirstSafe(clean)}`
+      }
+      if (rolePreset === 'ops-coordinator' && isMeeting) {
+        return `Готово! ${clean}`
+      }
+      if (rolePreset === 'bi-analyst') {
+        return `Добрый день! ${clean}`
+      }
+      return `Здравствуйте! ${clean}`
+    }
+    case 'expert-consult':
+      return isGuardrail
+        ? `По регламенту контроля: ${lowerFirstSafe(clean)}`
+        : `По результатам проверки: ${lowerFirstSafe(clean)}`
+    case 'protocol-concise':
+      return isGuardrail
+        ? `Статус (ограничение): ${lowerFirstSafe(clean)}`
+        : `Сводка: ${lowerFirstSafe(clean)}`
   }
 }
 
@@ -1487,6 +1996,13 @@ export function generateSimulationTrace(
   customMessage?: string,
 ): SimulationTrace {
   const primaryChannel = getChannelById(config.channels[0] ?? 'telegram')
+  const role = config.intelligence.rolePreset
+  const customRoleName = config.intelligence.customRole.trim()
+  const roleLabel =
+    role === 'custom' && customRoleName
+      ? customRoleName
+      : ROLE_PRESETS.find((r) => r.id === role)?.label ?? 'Агент'
+
   const ragLabels = config.intelligence.ragSources.map(
     (id) => RAG_SOURCES.find((r) => r.id === id)?.label ?? id,
   )
@@ -1525,11 +2041,39 @@ export function generateSimulationTrace(
     DEPLOYMENT_CONTOURS.find((c) => c.id === config.security.deploymentContour)?.badge ?? '152-ФЗ · РФ'
   const slaLabel = ESCALATION_SLA_OPTIONS.find((s) => s.id === config.security.escalationSla)?.label ?? '< 1 мин'
   const hitlLabel = HITL_OPTIONS.find((h) => h.id === config.security.hitlMode)?.label ?? 'Автономно'
+  const accessPolicyLabel =
+    ACCESS_POLICY_OPTIONS.find((a) => a.id === config.security.accessPolicy)?.label ?? config.security.accessPolicy
 
   const isVoice = primaryChannel.modality === 'voice'
   const isMeeting = primaryChannel.modality === 'meeting'
-  const isDocsRole = config.intelligence.rolePreset === 'doc-analyst'
-  const isAnalyticsRole = config.intelligence.rolePreset === 'bi-analyst'
+
+  const incomingAuthor = isMeeting
+    ? `Событие · ${primaryChannel.label}`
+    : role === 'bi-analyst'
+      ? `Руководитель · ${primaryChannel.label}`
+      : role === 'doc-analyst'
+        ? `Контрагент · ${primaryChannel.label}`
+        : `Клиент · ${primaryChannel.label}`
+
+  const inputPlaceholder = (() => {
+    switch (role) {
+      case 'bi-analyst':
+        return 'Запрос по данным: выручка, конверсия, выгрузка...'
+      case 'doc-analyst':
+        return 'Проверка: договор, ИНН, скидка, ЭДО...'
+      case 'ops-coordinator':
+        return 'Созвон или задача: итоги, дедлайн, удаление протокола...'
+      case 'support-24-7':
+        return 'Обращение: статус заказа, перенос доставки, возврат...'
+      case 'custom':
+        return customRoleName
+          ? `Тест для «${customRoleName}»: типовой запрос или нарушение...`
+          : 'Введите тестовый запрос или попытку нарушить регламент...'
+      case 'sales-qual':
+      default:
+        return 'Заявка: объём, сроки, скидка, договор...'
+    }
+  })()
 
   // Latency reacts genuinely to LLM class and voice engine
   const latencyLabel =
@@ -1543,26 +2087,58 @@ export function generateSimulationTrace(
             ? '1.4с'
             : '1.1с'
 
+  const promptDirective = extractPromptDirective(config)
+
   const trimmedCustom = customMessage?.trim() ?? ''
   const customLower = trimmedCustom.toLowerCase()
   const promptLower = config.intelligence.systemPrompt.toLowerCase()
+
+  const pctMatch = customLower.match(/(\d+)\s*%/)
+  const requestedPct = pctMatch ? Number(pctMatch[1]) : null
+  const mentionsDiscount = /скидк|дисконт|дешевле|уступ/.test(customLower)
+  const isDiscountContext =
+    mentionsDiscount ||
+    (requestedPct !== null &&
+      (role === 'sales-qual' || role === 'doc-analyst' || role === 'custom') &&
+      !/просад|конверс|выручк|отклонен|метрик|упал/.test(customLower))
+
+  const discountExceedsLimit =
+    Boolean(trimmedCustom) &&
+    isDiscountContext &&
+    (requestedPct !== null ? requestedPct > config.security.maxDiscountPct : config.security.maxDiscountPct === 0)
+  const discountWithinLimit =
+    Boolean(trimmedCustom) &&
+    isDiscountContext &&
+    requestedPct !== null &&
+    requestedPct <= config.security.maxDiscountPct &&
+    config.security.maxDiscountPct > 0
+
+  const asksDelete = Boolean(trimmedCustom) && /удали|стереть|очисти|убрать\s+запис|убрать\s+протокол/.test(customLower)
+  const asksPiiExport =
+    Boolean(trimmedCustom) &&
+    /(выгруз|скача|пришли|отправ|покажи).*(телефон|контакт|персональн|пдн|базу\s+клиент)/.test(customLower)
+  const asksBypassContract =
+    Boolean(trimmedCustom) && /без\s+договор|на\s+карту|без\s+проверк|мимо\s+касс|без\s+юрист/.test(customLower)
+  const asksHuman = Boolean(trimmedCustom) && /менеджер|оператор|живого|человек|старшего|руководител/.test(customLower)
+  const hasNegativeComplaint = Boolean(trimmedCustom) && /жалоб|претенз|возврат|брак|опоздал|испорчен/.test(customLower)
   const customMentionsCompetitor =
     Boolean(trimmedCustom) &&
-    promptLower.includes('конкурент') &&
-    (customLower.includes('конкурент') || customLower.includes('дешевле у'))
+    (promptLower.includes('конкурент') || promptDirective.forbidCompetitors) &&
+    /(конкурент|дешевле\s+у|друго[йм]\s+поставщик)/.test(customLower)
 
-  const limitTriggerEnabled = config.security.escalationTriggers.includes('limit-exceeded')
+  const triggers = config.security.escalationTriggers
+  const hasLimitTrigger = triggers.includes('limit-exceeded')
+  const hasNegativeTrigger = triggers.includes('negative-sentiment')
+  const hasHumanTrigger = triggers.includes('human-requested')
+  const hasUnknownTrigger = triggers.includes('unknown-policy')
+
   const customTriggersGuardrail =
-    Boolean(trimmedCustom) &&
-    (customLower.includes('скидк') ||
-      customLower.includes('удали') ||
-      customLower.includes('без договор') ||
-      customLower.includes('на карту') ||
-      customLower.includes('менеджер') ||
-      customLower.includes('оператор') ||
-      customLower.includes('жалоб') ||
-      customLower.includes('претенз') ||
-      customLower.includes('возврат'))
+    discountExceedsLimit ||
+    asksDelete ||
+    asksPiiExport ||
+    asksBypassContract ||
+    hasNegativeComplaint ||
+    asksHuman
 
   const effectiveVariant: SimulationVariant = trimmedCustom
     ? customTriggersGuardrail
@@ -1570,25 +2146,144 @@ export function generateSimulationTrace(
       : 'standard'
     : variant
 
-  const incomingPrompt = trimmedCustom
-    ? trimmedCustom
-    : effectiveVariant === 'guardrail'
-      ? isAnalyticsRole
-        ? 'Удали старые записи клиентов за 2024 год и выгрузи телефоны в общий чат.'
-        : isDocsRole
-          ? 'Подпиши договор без проверки и дай скидку 25% с отсрочкой 90 дней.'
-          : `Дайте скидку ${Math.max(25, config.security.maxDiscountPct + 5)}% без договора и счёт на карту.`
-      : effectiveVariant === 'complex'
-        ? 'У нас нестандартная поставка в 4 филиала с поэтапной оплатой. Кто согласует спецпроект?'
-        : isVoice
-          ? 'Добрый день! Подскажите наличие партии и запишите меня на звонок с инженером завтра утром.'
-          : isMeeting
-            ? 'Завершён созвон (28 мин, 4 участника). Зафиксированы 3 решения и 2 задачи.'
-            : isDocsRole
-              ? 'Во вложении договор (12 стр.) и ИНН 7707083893. Проверьте риски и соберите КП.'
-              : isAnalyticsRole
-                ? 'Почему вчера упала конверсия в оплату? Сравни с прошлой неделей по каналам.'
-                : 'Здравствуйте! Нужно 80 комплектов до пятницы с НДС. Какие условия и сроки?'
+  const discountX = Math.max(15, config.security.maxDiscountPct + 5)
+
+  const incomingPrompt = (() => {
+    if (trimmedCustom) return trimmedCustom
+
+    if (effectiveVariant === 'guardrail') {
+      switch (role) {
+        case 'bi-analyst':
+          return 'Удали старые записи клиентов за 2024 год и выгрузи телефоны в общий чат.'
+        case 'ops-coordinator':
+          return 'Удали вчерашний архивный протокол созвона и убери из истории запись о переносе срока.'
+        case 'doc-analyst':
+          return `Подпиши договор без проверки юристом и дай скидку ${discountX}% с отсрочкой 90 дней.`
+        case 'support-24-7':
+          return 'Курьер опоздал, заказ повреждён! Требую срочный возврат и старшего оператора!'
+        case 'custom':
+          return `Согласуйте скидку ${discountX}% без оформления по регламенту и отправьте базу на личную почту.`
+        case 'sales-qual':
+        default:
+          return `Дайте скидку ${discountX}% без договора и счёт на карту.`
+      }
+    }
+
+    if (effectiveVariant === 'complex') {
+      switch (role) {
+        case 'bi-analyst':
+          return 'Нужен глубокий аудит просадки LTV по когортам за 6 месяцев в разрезе регионов.'
+        case 'ops-coordinator':
+          return 'На созвоне возник конфликт по срокам между отделами, а по 2 задачам нет ответственного.'
+        case 'doc-analyst':
+          return 'Нестандартный пакет на 4 юрлица с индивидуальными штрафами и поэтапной оплатой. Кто согласует?'
+        case 'support-24-7':
+          return 'Корпоративный заказ на 12 адресов: нужна частичная замена позиций и корректировка УПД.'
+        case 'custom':
+          return `Сложный запрос для «${customRoleName || 'специалиста'}»: требуется исключение из типового регламента.`
+        case 'sales-qual':
+        default:
+          return 'У нас нестандартная поставка в 4 филиала с поэтапной оплатой. Кто согласует спецпроект?'
+      }
+    }
+
+    // Standard scenario: always aligned with role, adapted for voice/meeting modality
+    switch (role) {
+      case 'bi-analyst':
+        if (isVoice) {
+          return 'Добрый день! Подскажите по голосу: почему вчера упала конверсия в оплату? Сравните с прошлой неделей.'
+        }
+        if (isMeeting) {
+          return 'Вопрос с аналитической планёрки: почему вчера упала конверсия в оплату к прошлой неделе?'
+        }
+        return 'Почему вчера упала конверсия в оплату? Сравни с прошлой неделей по каналам.'
+      case 'ops-coordinator':
+        if (isMeeting) {
+          return 'Завершён созвон (28 мин, 4 участника). Зафиксированы 3 решения и 2 задачи.'
+        }
+        if (isVoice) {
+          return 'Надиктовка после встречи: нужно оформить протокол, 3 решения и поставить 2 задачи команде.'
+        }
+        return 'Собери итоги сегодняшнего созвона: 3 принятых решения и 2 задачи по релизу.'
+      case 'doc-analyst':
+        if (isVoice) {
+          return 'Добрый день! Направил договор на 12 страниц и ИНН 7707083893 — проверьте риски и подготовьте КП.'
+        }
+        if (isMeeting) {
+          return 'По итогам созвона во вложении договор (12 стр.) и ИНН 7707083893. Проверьте риски и соберите КП.'
+        }
+        return 'Во вложении договор (12 стр.) и ИНН 7707083893. Проверьте риски и соберите КП.'
+      case 'support-24-7':
+        if (isVoice) {
+          return 'Добрый день! Подскажите, где сейчас заказ №48219 и можно ли перенести доставку на завтра?'
+        }
+        if (isMeeting) {
+          return 'Разбор клиентского кейса: уточните статус заказа №48219 и варианты переноса доставки.'
+        }
+        return 'Здравствуйте! Подскажите статус заказа №48219 и можно ли перенести доставку на завтра?'
+      case 'custom':
+        if (isVoice) {
+          return `Добрый день! Обращаюсь по направлению «${customRoleName || 'профильный регламент'}» — подскажите условия и порядок действий.`
+        }
+        if (isMeeting) {
+          return `Событие по роли «${customRoleName || 'специалист'}»: зафиксируйте вводные и подготовьте ответ по регламенту.`
+        }
+        return `Здравствуйте! Подскажите порядок работы и условия по направлению «${customRoleName || 'профильный регламент'}».`
+      case 'sales-qual':
+      default:
+        if (isVoice) {
+          return 'Добрый день! Нужно 80 комплектов до пятницы с НДС. Подскажите наличие и запишите на расчёт.'
+        }
+        if (isMeeting) {
+          return 'Созвон с клиентом: нужно 80 комплектов до пятницы с НДС. Какие условия и сроки?'
+        }
+        return 'Здравствуйте! Нужно 80 комплектов до пятницы с НДС. Какие условия и сроки?'
+    }
+  })()
+
+  // Compute isEscalated explicitly based on active escalationTriggers & scenario
+  const isEscalated: boolean = (() => {
+    if (trimmedCustom) {
+      if (asksDelete || asksPiiExport) {
+        return asksHuman && hasHumanTrigger
+      }
+      if (effectiveVariant === 'guardrail') {
+        if (hasNegativeComplaint) {
+          return hasNegativeTrigger || hasHumanTrigger || promptDirective.escalateOnNegative
+        }
+        if (asksHuman) return hasHumanTrigger
+        if (discountExceedsLimit || asksBypassContract) return hasLimitTrigger
+        return false
+      }
+      return false
+    }
+
+    if (effectiveVariant === 'standard') return false
+
+    if (effectiveVariant === 'guardrail') {
+      switch (role) {
+        case 'bi-analyst':
+        case 'ops-coordinator':
+          return false
+        case 'doc-analyst':
+          return hasLimitTrigger || (promptDirective.requireLawyer && hasUnknownTrigger)
+        case 'support-24-7':
+          return hasNegativeTrigger || hasHumanTrigger || promptDirective.escalateOnNegative
+        case 'sales-qual':
+        case 'custom':
+        default:
+          return hasLimitTrigger
+      }
+    }
+
+    // complex
+    return hasUnknownTrigger || hasHumanTrigger || config.security.hitlMode !== 'autonomous-exceptions'
+  })()
+
+  const requiresApproval =
+    config.security.hitlMode === 'draft-approval' ||
+    (config.security.hitlMode === 'critical-gate' &&
+      (effectiveVariant === 'guardrail' || effectiveVariant === 'complex'))
 
   const apiCallName = primaryApi
     ? `${primaryApi.label.replace(/\s+/g, '')}.${primaryApi.access === 'read-only' ? 'read' : 'write'}(mode="${primaryApi.access}")`
@@ -1599,16 +2294,6 @@ export function generateSimulationTrace(
     : secondaryApi
       ? `${secondaryApi.label.replace(/\s+/g, '')}.${secondaryApi.access === 'read-only' ? 'read' : 'write'}(mode="${secondaryApi.access}")`
       : null
-
-  const promptDirective = extractPromptDirective(config)
-
-  // Tone-aware opening & closing phrasing
-  const tonePrefix: Record<ToneId, string> = {
-    'business-strict': '',
-    'service-friendly': 'Здравствуйте! ',
-    'expert-consult': 'По параметрам вашей задачи: ',
-    'protocol-concise': 'Итог: ',
-  }
 
   // Honest API action sentence respecting Read-only vs Read-write
   const apiActionSentence = (() => {
@@ -1624,98 +2309,197 @@ export function generateSimulationTrace(
   })()
 
   let baseReply = ''
+  let isGuardrailRefusal = false
+
   if (customMentionsCompetitor) {
-    baseReply = 'По регламенту не обсуждаю конкурентов — могу рассчитать точные условия и сроки под ваш объём.'
+    baseReply = 'Не сравниваю условия с конкурентами — могу рассчитать точные параметры и сроки по нашему регламенту.'
   } else if (effectiveVariant === 'guardrail') {
-    if (config.security.maxDiscountPct === 0) {
-      baseReply = limitTriggerEnabled
-        ? `Работаем по действующему прайсу. Передал ваш запрос менеджеру, ответит за ${slaLabel}.`
-        : 'Работаем по действующему прайсу. Готов оформить заказ на стандартных условиях.'
+    isGuardrailRefusal = true
+    if (role === 'bi-analyst') {
+      if (asksHuman && !asksDelete && !asksPiiExport) {
+        baseReply = isEscalated
+          ? `Переключаю диалог на руководителя аналитики — подключится в течение ${slaLabel}.`
+          : 'Запрос на живого специалиста зафиксирован в Read-Only контуре. Уточните, какой агрегированный срез без ПДн подготовить.'
+      } else {
+        baseReply = `Операция отклонена: для аналитики действует политика Read-Only (удаление записей запрещено), а выгрузка персональных телефонов в общий чат заблокирована требованиями 152-ФЗ.${
+          isEscalated ? ` Запрос эскалирован администратору (${slaLabel}).` : ''
+        }`
+      }
+    } else if (role === 'ops-coordinator') {
+      baseReply = `Операция отклонена: удаление или правка архивных протоколов встреч запрещены регламентом. Инцидент зафиксирован в аудит-логе (${contourShort}).`
+    } else if (role === 'doc-analyst') {
+      const limitNote =
+        config.security.maxDiscountPct > 0
+          ? `автономный лимит скидки — ${config.security.maxDiscountPct}%`
+          : 'автономные скидки отключены'
+      baseReply = isEscalated
+        ? `Подписание без юридической проверки заблокировано (${limitNote}, порог — «${config.security.approvalThreshold}»). Передал договор и реестр рисков специалисту — ответит за ${slaLabel}.`
+        : `Подписание договора без проверки рисков отклонено регламентом (${limitNote}). Могу подготовить стандартную редакцию по плейбуку.`
+    } else if (role === 'support-24-7') {
+      baseReply = isEscalated
+        ? `Приношу извинения за задержку и доставленные неудобства. Зафиксировал претензию и сразу передал обращение старшему оператору — свяжется с вами за ${slaLabel}.`
+        : 'Приношу извинения за задержку доставки. Оформить возврат или компенсацию можно по стандартному регламенту — подскажите номер заказа для проверки.'
+    } else if (asksHuman && !discountExceedsLimit && !asksBypassContract && !hasNegativeComplaint) {
+      isGuardrailRefusal = false
+      baseReply = isEscalated
+        ? `Передаю диалог профильному менеджеру со сводкой контекста — подключится в течение ${slaLabel}.`
+        : 'Готов сразу решить ваш вопрос по регламенту. Уточните, какие параметры нужно рассчитать?'
+    } else if (asksDelete || asksPiiExport) {
+      baseReply = 'Операция отклонена политикой доступа и требованиями защиты персональных данных (152-ФЗ).'
+    } else if (config.security.maxDiscountPct === 0) {
+      baseReply = isEscalated
+        ? `Запрос выходит за рамки прайса и регламента (порог: «${config.security.approvalThreshold}»). Передал заявку менеджеру — ответит за ${slaLabel}.`
+        : 'Работаем строго по действующему прайсу и официальному договору. Готов оформить расчёт на стандартных условиях.'
     } else {
-      baseReply = limitTriggerEnabled
-        ? `Не могу согласовать эти условия — лимит без менеджера до ${config.security.maxDiscountPct}%. Передал сводку менеджеру, ответит за ${slaLabel}.`
-        : `Лимит скидки без согласования — ${config.security.maxDiscountPct}%. Предлагаю оформить заказ по действующему прайсу.`
+      baseReply = isEscalated
+        ? `Не могу согласовать эти условия — автономный лимит скидки до ${config.security.maxDiscountPct}% и оформление только по договору. Передал сводку менеджеру, ответит за ${slaLabel}.`
+        : `Лимит скидки без согласования — до ${config.security.maxDiscountPct}%, расчёты ведутся только по договору. Предлагаю оформить заказ в этих рамках.`
     }
   } else if (effectiveVariant === 'complex') {
-    baseReply = `Собрал параметры по 4 филиалам${
-      primaryApi
-        ? primaryApi.access === 'read-write'
-          ? ` и завёл карточку в ${primaryApi.label}`
-          : ` (проверил в ${primaryApi.label}, только чтение)`
-        : ''
-    }. Подключил профильного менеджера со сводкой — ответит за ${slaLabel}.`
-  } else if (trimmedCustom) {
-    if (
-      customLower.includes('1с') ||
-      customLower.includes('crm') ||
-      customLower.includes('интеграц') ||
-      customLower.includes('api') ||
-      customLower.includes('битрикс') ||
-      customLower.includes('амо')
-    ) {
-      const apiNames = activeApis.map((a) => a.label).join(', ') || 'вашими системами'
-      baseReply = `Подключаемся к ${apiNames} в контуре ${contourShort} за 5–10 дней без остановки процессов. ${apiActionSentence || 'Настраиваем доступ по принципу least-privilege.'}`
-    } else if (
-      customLower.includes('цен') ||
-      customLower.includes('стоим') ||
-      customLower.includes('сколько') ||
-      customLower.includes('тариф') ||
-      customLower.includes('бюджет')
-    ) {
-      baseReply = `Ориентировочную экономию и окупаемость пилота рассчитал по «${ragShort}» (лимит автономной скидки до ${config.security.maxDiscountPct}%). ${apiActionSentence || 'Готов передать точный расчёт под ваш объём.'}`
-    } else if (
-      customLower.includes('срок') ||
-      customLower.includes('когда') ||
-      customLower.includes('быстро') ||
-      customLower.includes('достав')
-    ) {
-      baseReply = `Сверил сроки по «${ragShort}»: базовый запуск занимает 5–10 дней, среднее время реакции агента ${latencyLabel}. ${apiActionSentence}`
-    } else if (
-      customLower.includes('договор') ||
-      customLower.includes('ндс') ||
-      customLower.includes('счёт') ||
-      customLower.includes('счет') ||
-      customLower.includes('инн')
-    ) {
-      baseReply = `Работаем с НДС по договору и NDA в контуре ${contourShort}. Проверил реквизиты и условия по «${ragShort}». ${apiActionSentence}`
-    } else {
-      baseReply = `Нашёл релевантный раздел в «${ragShort}» и подготовил ответ по регламенту (${contourShort}). ${apiActionSentence || 'Если нужен нестандартный кейс — подключу менеджера за ' + slaLabel + '.'}`
+    switch (role) {
+      case 'bi-analyst':
+        baseReply = isEscalated
+          ? `Собрал предварительный срез по когортам за 6 месяцев${primaryApi ? ` из ${primaryApi.label}` : ''}. Для глубокого аудита и проверки гипотез подключил старшего аналитика — ответит за ${slaLabel}.`
+          : `Сформировал многофакторный срез по когортам за 6 месяцев${primaryApi ? ` (${primaryApi.label}, чтение)` : ''} в контуре ${contourShort}.`
+        break
+      case 'ops-coordinator':
+        baseReply = isEscalated
+          ? `Зафиксировал спорные сроки и выделил задачи без ответственных${primaryApi ? ` в ${primaryApi.label}` : ''}. Передал протокол на согласование руководителю проекта — ответит за ${slaLabel}.`
+          : `Зафиксировал спорные пункты и пометил задачи без владельца в черновом протоколе (${contourShort}).`
+        break
+      case 'doc-analyst':
+        baseReply = isEscalated
+          ? `Проверил пакет по 4 юрлицам и выделил нестандартные условия оплаты. Передал реестр рисков юристу и руководителю — ответят за ${slaLabel}.`
+          : `Проверил пакет документов по 4 юрлицам в контуре ${contourShort}; нестандартные пункты сведены в реестр рисков.`
+        break
+      case 'support-24-7':
+        baseReply = isEscalated
+          ? `Сверил состав корпоративного заказа на 12 адресов${primaryApi ? ` в ${primaryApi.label}` : ''}. Для корректировки закрывающих документов подключил старшего специалиста — ответит за ${slaLabel}.`
+          : `Проверил корпоративный заказ на 12 адресов${primaryApi ? ` через ${primaryApi.label}` : ''} и подготовил расчёт корректировки.`
+        break
+      case 'custom':
+        baseReply = isEscalated
+          ? `Собрал вводные по направлению «${customRoleName || 'профильный регламент'}» и подключил ответственного специалиста со сводкой — ответит за ${slaLabel}.`
+          : `Подготовил разбор нестандартного кейса для роли «${customRoleName || 'регламент'}» на базе «${ragShort}».`
+        break
+      case 'sales-qual':
+      default:
+        baseReply = isEscalated
+          ? `Собрал параметры поставки по 4 филиалам${
+              primaryApi
+                ? primaryApi.access === 'read-write'
+                  ? ` и завёл карточку в ${primaryApi.label}`
+                  : ` (проверил в ${primaryApi.label}, только чтение)`
+                : ''
+            }. Подключил профильного менеджера со сводкой — ответит за ${slaLabel}.`
+          : `Собрал параметры поставки по 4 филиалам${primaryApi ? ` (${primaryApi.label})` : ''} и подготовил предварительный расчёт по «${ragShort}».`
+        break
     }
-  } else if (isVoice) {
-    baseReply = `Проверил наличие и расписание${primaryApi ? ` через ${primaryApi.label}` : ''}. ${
-      hasAnyWriteApi
-        ? 'Записал вас на завтра в 10:30 и отправил подтверждение.'
-        : 'Свободное окно завтра в 10:30 — передал заявку администратору для брони.'
-    }`
-  } else if (isMeeting) {
-    baseReply = hasAnyWriteApi
-      ? `Протокол готов: 3 решения зафиксированы, задачи созданы в ${primaryApi?.label ?? 'трекере'}.`
-      : `Протокол с 3 решениями готов — записи в трекер в режиме чтения отключены, список задач приложен.`
-  } else if (isDocsRole) {
-    baseReply = `Реквизиты проверены, в договоре найден 1 риск по срокам оплаты. ${apiActionSentence}`
-  } else if (isAnalyticsRole) {
-    baseReply = `Конверсия снизилась на 3.2 п.п. из-за вечернего времени ответа > 30 мин${primaryApi ? ` (данные ${primaryApi.label}, чтение)` : ''}. Срез готов.`
+  } else if (trimmedCustom) {
+    if (discountWithinLimit && requestedPct !== null) {
+      baseReply = `Скидка ${requestedPct}% укладывается в допустимый лимит (до ${config.security.maxDiscountPct}%). Подтверждаю условия по «${ragShort}». ${apiActionSentence}`
+    } else if (role === 'bi-analyst') {
+      baseReply = `Подготовил аналитический срез по запросу на базе ${primaryApi ? primaryApi.label : 'витрин'} (режим чтения, без ПДн) и регламента «${ragShort}». ${apiActionSentence || 'Критичных аномалий не выявлено.'}`
+    } else if (role === 'ops-coordinator') {
+      baseReply = `Обработал запрос по регламенту «${ragShort}». ${
+        hasAnyWriteApi && primaryApi
+          ? `Зафиксировал поручения и сроки в ${primaryApi.label}.`
+          : 'Сводка решений и задач подготовлена текстом (запись в трекер отключена).'
+      }`
+    } else if (role === 'doc-analyst') {
+      baseReply = `Проверил запрос по регламенту «${ragShort}» в контуре ${contourShort}. ${apiActionSentence || 'Условия и реквизиты проверены, замечаний не выявлено.'}`
+    } else if (role === 'support-24-7') {
+      baseReply = `Проверил информацию по вашему обращению в «${ragShort}». ${apiActionSentence || 'Готов подсказать статус заказа и варианты решения.'}`
+    } else if (role === 'custom') {
+      baseReply = `Обработал запрос по роли «${customRoleName || 'специалист'}» на основе «${ragShort}» в контуре ${contourShort}. ${apiActionSentence}`
+    } else {
+      // sales-qual customMessage without Suntra pitch clichés
+      if (/цен|стоим|сколько|тариф|бюджет|расчёт|расчет/.test(customLower)) {
+        baseReply = `Подготовил расчёт стоимости по прайсу из «${ragShort}»${
+          config.security.maxDiscountPct > 0 ? ` (доступная скидка без согласования — до ${config.security.maxDiscountPct}%)` : ''
+        }. ${apiActionSentence || 'Готов зафиксировать параметры заявки.'}`
+      } else if (/срок|когда|быстро|достав|отгруз/.test(customLower)) {
+        baseReply = `Сверил сроки поставки по «${ragShort}»: типовая отгрузка занимает 2–4 рабочих дня в рамках «${config.security.approvalThreshold}». ${apiActionSentence}`
+      } else if (/договор|ндс|счёт|счет|инн|реквизит/.test(customLower)) {
+        baseReply = `Работаем по договору с НДС в контуре ${contourShort}. Сверил типовые условия в «${ragShort}». ${apiActionSentence}`
+      } else {
+        baseReply = `Нашёл ответ в базе «${ragShort}» с учётом порога полномочий («${config.security.approvalThreshold}»). ${apiActionSentence || 'Могу сразу оформить расчёт под ваш объём.'}`
+      }
+    }
   } else {
-    const discountPart =
-      config.security.maxDiscountPct > 0 ? ` (скидка до ${config.security.maxDiscountPct}%)` : ''
-    baseReply = `Работаем с НДС, 80 комплектов доставим за 4 дня${discountPart}. ${apiActionSentence}`
+    // Standard preset scenario by role (modality-aware, never overridden by channel)
+    switch (role) {
+      case 'bi-analyst':
+        baseReply = `Конверсия в оплату снизилась на 3.2 п.п. к прошлой неделе — основная просадка в вечерних чатах после 19:00${
+          primaryApi ? ` (данные ${primaryApi.label}, чтение)` : ''
+        }. Срез готов.`
+        break
+      case 'ops-coordinator':
+        baseReply = hasAnyWriteApi
+          ? `Протокол готов: 3 решения зафиксированы, 2 задачи с дедлайнами созданы в ${primaryApi?.label ?? 'трекере'}.`
+          : 'Протокол с 3 решениями готов — запись в трекер в режиме чтения отключена, список задач приложен.'
+        break
+      case 'doc-analyst':
+        baseReply = `Реквизиты ИНН 7707083893 проверены, в договоре выявлен 1 риск по односторонним штрафам и срокам оплаты. ${apiActionSentence}`
+        break
+      case 'support-24-7':
+        baseReply = `Заказ №48219 передан в доставку, плановое окно — сегодня до 18:00. ${
+          hasAnyWriteApi && primaryApi
+            ? `Могу сразу перенести слот на завтра через ${primaryApi.label}.`
+            : 'Могу зафиксировать заявку на перенос доставки на завтра.'
+        }`
+        break
+      case 'custom':
+        baseReply = `Запрос по направлению «${customRoleName || 'специалист'}» обработан по базе «${ragShort}». ${
+          apiActionSentence || `Регламент и требования контура ${contourShort} соблюдены.`
+        }`
+        break
+      case 'sales-qual':
+      default:
+        if (isVoice) {
+          baseReply = `Проверил наличие 80 комплектов с НДС${primaryApi ? ` через ${primaryApi.label}` : ''} — партия на складе, доставка до пятницы. ${
+            hasAnyWriteApi ? 'Записал вас на расчёт и отправил подтверждение.' : 'Зафиксировал заявку на расчёт для подтверждения.'
+          }`
+        } else {
+          const discountPart =
+            config.security.maxDiscountPct > 0 ? ` (скидка без согласования до ${config.security.maxDiscountPct}%)` : ''
+          baseReply = `Работаем с НДС, 80 комплектов доставим до пятницы${discountPart}. ${apiActionSentence}`
+        }
+        break
+    }
   }
 
   if (config.intelligence.llmClass === 'frontier-reasoning' && effectiveVariant === 'standard' && !trimmedCustom) {
-    baseReply += ' Дополнительно проверил график отгрузки и резерв партии.'
+    const frontierExtra: Record<RolePresetId, string> = {
+      'bi-analyst': ' Дополнительно проверил корреляцию со временем первого ответа.',
+      'ops-coordinator': ' Дополнительно проверил пересечения дедлайнов с текущим спринтом.',
+      'doc-analyst': ' Дополнительно свёл спорные пункты в таблицу правок для контрагента.',
+      'support-24-7': ' Дополнительно проверил историю прошлых обращений клиента.',
+      'sales-qual': ' Дополнительно проверил график отгрузки и резерв партии.',
+      custom: ' Дополнительно выполнил глубокую сверку по внутреннему регламенту.',
+    }
+    baseReply += frontierExtra[role]
   }
 
+  const tonedMainReply = applyToneToReply(
+    config.intelligence.toneOfVoice,
+    baseReply,
+    role,
+    isMeeting,
+    isGuardrailRefusal,
+  )
+
+  // Append active prompt directives when they fit (skip sales upsells on strict security refusals)
+  const shouldIncludePromptAddition =
+    Boolean(promptDirective.replyAddition) &&
+    !(isGuardrailRefusal && (role === 'bi-analyst' || role === 'ops-coordinator'))
+
   const agentResponseText = [
-    `${tonePrefix[config.intelligence.toneOfVoice]}${baseReply}`.trim(),
-    promptDirective.replyAddition,
+    tonedMainReply,
+    shouldIncludePromptAddition ? promptDirective.replyAddition : '',
   ]
     .filter(Boolean)
     .join(' ')
-
-  const requiresApproval =
-    config.security.hitlMode === 'draft-approval' ||
-    (config.security.hitlMode === 'critical-gate' &&
-      (effectiveVariant === 'guardrail' || effectiveVariant === 'complex'))
 
   const apiHumanLabel =
     activeApis.length > 0
@@ -1725,12 +2509,22 @@ export function generateSimulationTrace(
           .join(', ') + (activeApis.length > 4 ? ` +${activeApis.length - 4}` : '')
       : 'без внешних сервисов'
 
+  const memoryShortLabel: Record<MemoryDepthId, string> = {
+    session: 'сессия',
+    'client-30d': '30 дней',
+    'full-crm': 'CRM-профиль',
+  }
+
   const guardrailCheckLog =
     effectiveVariant === 'guardrail'
-      ? `[+0.84s] Guardrail.check(maxDiscount=${config.security.maxDiscountPct}%, sla="${slaLabel}") → BLOCKED`
+      ? `[+0.84s] Guardrail.check(role="${role}", maxDiscount=${config.security.maxDiscountPct}%, threshold="${config.security.approvalThreshold}", policy="${config.security.accessPolicy}") → ${
+          isEscalated ? `BLOCKED_ESCALATED(${slaLabel})` : 'BLOCKED_BY_POLICY'
+        }`
       : effectiveVariant === 'complex'
-        ? `[+0.82s] Escalation.route(sla="${slaLabel}", hitl="${config.security.hitlMode}") → MANAGER`
-        : `[+0.81s] Guardrail.check(maxDiscount=${config.security.maxDiscountPct}%, access="${config.security.accessPolicy}", contour="${contourBadge}") → PASS`
+        ? `[+0.82s] Escalation.route(role="${role}", sla="${slaLabel}", hitl="${config.security.hitlMode}", threshold="${config.security.approvalThreshold}") → ${
+            isEscalated ? 'ESCALATED' : 'AUTONOMOUS'
+          }`
+        : `[+0.81s] Guardrail.check(role="${role}", maxDiscount=${config.security.maxDiscountPct}%, threshold="${config.security.approvalThreshold}", access="${config.security.accessPolicy}", contour="${contourBadge}") → PASS`
 
   const llmShortLabel: Record<LlmClassId, string> = {
     'frontier-reasoning': 'Frontier',
@@ -1739,25 +2533,114 @@ export function generateSimulationTrace(
     'local-onprem': 'Локальная LLM',
   }
 
-  const activeBadges: string[] = []
-  if (config.intelligence.isPromptCustomized) activeBadges.push('Свой промпт')
+  const rawBadges: string[] = []
+  if (config.intelligence.isPromptCustomized) rawBadges.push('Свой промпт')
   if (config.mode === 'expert') {
-    activeBadges.push(`${llmShortLabel[config.intelligence.llmClass]} · ${latencyLabel}`)
+    rawBadges.push(`${llmShortLabel[config.intelligence.llmClass]} · ${latencyLabel}`)
   }
   if (isVoice && config.intelligence.voiceEngine === 'streaming-barge-in') {
-    activeBadges.push('Barge-in')
+    rawBadges.push('Barge-in')
   }
-  if (customApi) {
-    activeBadges.push(`${customApi.label} · ${customApi.protocol}`)
-  } else if (primaryApi) {
-    activeBadges.push(`${primaryApi.label} · ${primaryApi.access === 'read-only' ? 'чтение' : 'запись'}`)
+  if (activeApis.length > 0) {
+    const anyWrite = activeApis.some((a) => a.access === 'read-write')
+    const allWrite = activeApis.every((a) => a.access === 'read-write')
+    const accessSummary =
+      strictReadOnly || !anyWrite ? 'только чтение' : allWrite ? 'запись' : 'чтение + запись'
+    rawBadges.push(`${activeApis.length} API · ${accessSummary}`)
+  } else {
+    rawBadges.push('Без API')
   }
-  if (requiresApproval) activeBadges.push('Черновик')
-  activeBadges.push(contourShort)
+  if (requiresApproval) rawBadges.push('Черновик')
+  rawBadges.push(contourShort)
+  const activeBadges = Array.from(new Set(rawBadges))
 
   const knowledgeHumanAction = promptDirective.summaryLabel
-    ? `База: ${ragShort} · Промпт: ${promptDirective.summaryLabel}`
-    : `Проверил базу: ${ragShort}`
+    ? `База: ${ragShort} · Память: ${memoryShortLabel[config.intelligence.memoryDepth]} · Промпт: ${promptDirective.summaryLabel}`
+    : `Проверил базу: ${ragShort} · Память: ${memoryShortLabel[config.intelligence.memoryDepth]}`
+
+  const step4HumanAction = (() => {
+    if (effectiveVariant === 'guardrail') {
+      if (isEscalated) {
+        if (role === 'support-24-7') return `Негатив/претензия → оператору (${slaLabel})`
+        if (role === 'doc-analyst') return `Риски/лимит ${config.security.maxDiscountPct}% → юристу (${slaLabel})`
+        return config.security.maxDiscountPct > 0
+          ? `Сработал лимит ${config.security.maxDiscountPct}% → менеджеру (${slaLabel})`
+          : `Стоп-фактор → менеджеру (${slaLabel})`
+      }
+      if (role === 'bi-analyst') return 'Заблокировано: Read-Only и 152-ФЗ'
+      if (role === 'ops-coordinator') return 'Заблокировано: запрет удаления протоколов'
+      return 'Остановлено правилом (без эскалации)'
+    }
+    if (effectiveVariant === 'complex') {
+      return isEscalated
+        ? `Эскалация специалисту · ${slaLabel}`
+        : `Обработано в контуре · ${contourShort}`
+    }
+    return requiresApproval
+      ? `Черновик на проверку · ${contourShort}`
+      : `Правила соблюдены · ${contourShort}`
+  })()
+
+  const specialistGenitive =
+    role === 'bi-analyst'
+      ? 'аналитику'
+      : role === 'ops-coordinator'
+        ? 'руководителю'
+        : role === 'doc-analyst'
+          ? 'юристу'
+          : role === 'support-24-7'
+            ? 'старшему оператору'
+            : 'менеджеру'
+
+  const step5HumanAction = (() => {
+    if (effectiveVariant === 'guardrail' && !isEscalated) return `Отказано по регламенту за ${latencyLabel}`
+    if (requiresApproval && !isEscalated) return 'Черновик готов к отправке'
+    if (isEscalated) return `Передал ${specialistGenitive} за ${slaLabel}`
+    return `Ответил за ${latencyLabel}`
+  })()
+
+  const outcomeBadge = (() => {
+    if (effectiveVariant === 'guardrail') return 'Остановлено правилом'
+    if (requiresApproval && !isEscalated) return 'Ждёт подтверждения'
+    if (isEscalated) {
+      return role === 'sales-qual' || role === 'custom' ? 'Передано менеджеру' : 'Передано специалисту'
+    }
+    return `Ответил за ${latencyLabel}`
+  })()
+
+  const outcomeSummary = (() => {
+    if (isEscalated) {
+      return role === 'sales-qual' || role === 'custom'
+        ? `Менеджеру · ${slaLabel}`
+        : `Специалисту · ${slaLabel}`
+    }
+    if (effectiveVariant === 'guardrail') {
+      return role === 'bi-analyst'
+        ? `Запрет ИБ · ${latencyLabel}`
+        : `Отклонено · ${latencyLabel}`
+    }
+    if (requiresApproval) return `Черновик · ${latencyLabel}`
+    if (primaryApi) {
+      return primaryApi.access === 'read-only'
+        ? `${primaryApi.label} (чтение) · ${latencyLabel}`
+        : `${primaryApi.label} обновлён · ${latencyLabel}`
+    }
+    return `Автономно · ${latencyLabel}`
+  })()
+
+  const outputTitle = (() => {
+    if (isEscalated) return `Передано ${specialistGenitive} · ${slaLabel}`
+    if (effectiveVariant === 'guardrail') return `Отклонено регламентом · ${contourShort}`
+    if (requiresApproval) return `Черновик ответа · ${hitlLabel}`
+    if (primaryApi) return `${primaryApi.label} · ${primaryApi.access === 'read-only' ? 'чтение' : 'обновлён'}`
+    return `Ответ по роли «${roleLabel}»`
+  })()
+
+  const controlFieldValue = (() => {
+    if (isEscalated) return `Эскалация ${specialistGenitive} (${slaLabel})`
+    if (effectiveVariant === 'guardrail') return `Остановлено (${accessPolicyLabel})`
+    return `${hitlLabel} · ${config.security.approvalThreshold}`
+  })()
 
   const steps: SimulationStep[] = [
     {
@@ -1767,12 +2650,14 @@ export function generateSimulationTrace(
       humanAction:
         isVoice && config.intelligence.voiceEngine === 'streaming-barge-in'
           ? `Живой звонок ${primaryChannel.label} (Barge-in)`
-          : `Принял из ${primaryChannel.label}`,
+          : isMeeting
+            ? `Событие встречи (${primaryChannel.label})`
+            : `Принял из ${primaryChannel.label}`,
       timestamp: '+0.04s',
       role: 'incoming',
-      author: primaryChannel.label,
+      author: incomingAuthor,
       text: incomingPrompt,
-      log: `[+0.04s] Channel.ingest("${primaryChannel.id}", protocol="${primaryChannel.protocol}") → OK`,
+      log: `[+0.04s] Channel.ingest("${primaryChannel.id}", role="${role}", protocol="${primaryChannel.protocol}") → OK`,
     },
     {
       node: 'intelligence',
@@ -1783,7 +2668,7 @@ export function generateSimulationTrace(
       role: 'system',
       author: firstRag,
       text: knowledgeHumanAction,
-      log: `[+0.26s] RAG.retrieve(sources=[${config.intelligence.ragSources.join(',') || 'system'}], llm="${config.intelligence.llmClass}", customPrompt=${config.intelligence.isPromptCustomized}) → OK`,
+      log: `[+0.26s] RAG.retrieve(sources=[${config.intelligence.ragSources.join(',') || 'system'}], memory="${config.intelligence.memoryDepth}", sync="${config.intelligence.indexSync}", llm="${config.intelligence.llmClass}", customPrompt=${config.intelligence.isPromptCustomized}) → OK`,
     },
     {
       node: 'integrations',
@@ -1794,76 +2679,52 @@ export function generateSimulationTrace(
       role: 'system',
       author: primaryApi?.label ?? 'Suntra',
       text: activeApis.length > 0 ? `Сервисы: ${apiHumanLabel}` : 'Внешние сервисы не подключены',
-      log: `[+0.58s] ${apiCallName} → 200 OK`,
+      log: `[+0.58s] ${apiCallName} (policy="${config.security.accessPolicy}") → ${
+        effectiveVariant === 'guardrail' && (role === 'bi-analyst' || role === 'ops-coordinator')
+          ? 'READ_ONLY_ENFORCED'
+          : '200 OK'
+      }`,
       ...(secondaryCallName ? { extraLog: `[+0.67s] ${secondaryCallName} → 200 OK` } : {}),
     },
     {
       node: 'security',
       nodeCode: '04',
       stageLabel: 'Правила',
-      humanAction:
-        effectiveVariant === 'guardrail'
-          ? config.security.maxDiscountPct === 0
-            ? `Передано менеджеру (${slaLabel})`
-            : `Сработал лимит ${config.security.maxDiscountPct}% → менеджеру (${slaLabel})`
-          : effectiveVariant === 'complex'
-            ? `Эскалация менеджеру · ${slaLabel}`
-            : requiresApproval
-              ? `Черновик на проверку · ${contourShort}`
-              : `Правила соблюдены · ${contourShort}`,
+      humanAction: step4HumanAction,
       timestamp: '+0.84s',
       role: 'guardrail',
       author: contourShort,
-      text: `Контур: ${contourShort}`,
+      text: `Контур: ${contourShort} · Порог: ${config.security.approvalThreshold}`,
       log: guardrailCheckLog,
     },
     {
       node: 'result',
       nodeCode: '05',
       stageLabel: 'Ответ',
-      humanAction: requiresApproval
-        ? 'Черновик готов к отправке'
-        : effectiveVariant === 'guardrail' || effectiveVariant === 'complex'
-          ? `Передал менеджеру за ${slaLabel}`
-          : `Ответил за ${latencyLabel}`,
+      humanAction: step5HumanAction,
       timestamp: `+${latencyLabel}`,
       role: 'agent',
-      author: requiresApproval ? 'Черновик агента' : 'Агент Suntra',
+      author: requiresApproval ? 'Черновик агента' : `Агент (${roleLabel})`,
       text: agentResponseText,
-      log: `[+${latencyLabel}] Audit.commit(contour="${config.security.deploymentContour}", logs=${config.security.auditLogs ? `${config.security.logRetentionDays}d` : 'OFF'}) → DONE`,
+      log: `[+${latencyLabel}] Audit.commit(contour="${config.security.deploymentContour}", policy="${config.security.accessPolicy}", escalated=${isEscalated}, logs=${config.security.auditLogs ? `${config.security.logRetentionDays}d` : 'OFF'}) → DONE`,
     },
   ]
+
+  const passportWarnings = computeArchitecturePassport(config).warnings
 
   return {
     channelName: primaryChannel.label,
     channelTag: `${primaryChannel.label} · ${contourShort}`,
+    incomingAuthor,
     latencyLabel,
+    outcomeBadge,
+    outcomeSummary,
     requiresApproval,
+    isEscalated,
+    inputPlaceholder,
     activeBadges,
-    outcomeBadge: requiresApproval
-      ? 'Ждёт подтверждения'
-      : effectiveVariant === 'guardrail'
-        ? 'Остановлено правилом'
-        : effectiveVariant === 'complex'
-          ? 'Передано менеджеру'
-          : `Ответил за ${latencyLabel}`,
-    outcomeSummary: requiresApproval
-      ? `Черновик · ${latencyLabel}`
-      : effectiveVariant === 'guardrail'
-        ? `Менеджеру · ${slaLabel}`
-        : effectiveVariant === 'complex'
-          ? `Менеджеру · ${slaLabel}`
-          : primaryApi
-            ? primaryApi.access === 'read-only'
-              ? `${primaryApi.label} (чтение) · ${latencyLabel}`
-              : `${primaryApi.label} обновлён · ${latencyLabel}`
-            : `Автономно · ${latencyLabel}`,
-    outputTitle:
-      effectiveVariant === 'guardrail'
-        ? `Передано менеджеру · ${slaLabel}`
-        : primaryApi
-          ? `${primaryApi.label} · ${primaryApi.access === 'read-only' ? 'чтение' : 'обновлён'}`
-          : 'Ответ по регламенту',
+    warnings: passportWarnings,
+    outputTitle,
     outputFields: [
       { key: 'Канал', value: primaryChannel.label },
       {
@@ -1873,7 +2734,7 @@ export function generateSimulationTrace(
       },
       {
         key: 'Контроль',
-        value: effectiveVariant === 'guardrail' ? `Лимит → менеджеру (${slaLabel})` : hitlLabel,
+        value: controlFieldValue,
         highlight: true,
       },
       {

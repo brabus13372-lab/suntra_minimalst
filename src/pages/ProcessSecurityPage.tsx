@@ -13,8 +13,9 @@ export function ProcessSecurityPage() {
           <p className="page-eyebrow">Методология · Безопасность · SLA</p>
           <h1 className="page-title">Внедрение за 5–10 дней с полным контролем данных</h1>
           <p className="page-lead">
-            Прозрачный инженерный цикл от аудита регламентов до промышленной эксплуатации 24/7. Работаем по NDA,
-            поддерживаем требования 152-ФЗ и развёртывание в изолированном контуре.
+            Управляемый инженерный цикл от аудита регламентов до промышленной эксплуатации 24/7. Работаем с заключением
+            NDA, соблюдением требований Федерального закона № 152-ФЗ и возможностью развёртывания в изолированном
+            контуре заказчика.
           </p>
           <div className="page-actions">
             <button
@@ -22,13 +23,13 @@ export function ProcessSecurityPage() {
               className="btn-dark"
               onClick={() => navigate('/about#contact', { state: { focusForm: true, ts: Date.now() } })}
             >
-              Запустить пилот
+              Запустить пилотное внедрение
               <span className="btn-arrow" aria-hidden="true">
                 →
               </span>
             </button>
-            <Link to="/cases" className="btn-ghost-light">
-              Посмотреть внедрения
+            <Link to="/audit" className="btn-ghost-light">
+              Диагностика контура
             </Link>
           </div>
         </div>
@@ -38,11 +39,12 @@ export function ProcessSecurityPage() {
         <div className="page-container">
           <div className="section-head-row">
             <div>
-              <p className="page-eyebrow">01 · Пайплайн запуска</p>
-              <h2 className="section-heading">От первого созвона до работы на живом трафике</h2>
+              <p className="page-eyebrow">01 · Этапы реализации</p>
+              <h2 className="section-heading">От аудита процессов до промышленной эксплуатации</h2>
             </div>
             <p className="section-sub">
-              На каждом этапе вы получаете конкретный проверяемый артефакт, а не «чёрный ящик».
+              На каждом этапе фиксируются измеримые критерии приёмки и предоставляются проверяемые технические
+              артефакты.
             </p>
           </div>
 
@@ -57,7 +59,7 @@ export function ProcessSecurityPage() {
                   <h3>{phase.title}</h3>
                   <p>{phase.text}</p>
                 </div>
-                <div className="timeline-deliverable">Результат: {phase.deliverable}</div>
+                <div className="timeline-deliverable">Результат этапа: {phase.deliverable}</div>
               </div>
             ))}
           </div>
@@ -68,12 +70,12 @@ export function ProcessSecurityPage() {
         <div className="page-container">
           <div className="section-head-row">
             <div>
-              <p className="page-eyebrow">02 · Безопасность и инфраструктура</p>
-              <h2 className="section-heading">Архитектура, готовая к B2B-требованиям</h2>
+              <p className="page-eyebrow">02 · Информационная безопасность</p>
+              <h2 className="section-heading">Архитектура, соответствующая требованиям корпоративной ИБ</h2>
             </div>
             <p className="section-sub">
-              Защита корпоративных данных, предсказуемость ответов и строгие границы полномочий заложены в базу
-              каждого агента.
+              Защита конфиденциальной информации, предсказуемость исполнения регламентов и жёсткое разграничение прав
+              заложены в базовый контур каждого решения.
             </p>
           </div>
 
@@ -93,12 +95,12 @@ export function ProcessSecurityPage() {
         <div className="page-container">
           <div className="section-head-row">
             <div>
-              <p className="page-eyebrow">03 · Экосистема</p>
-              <h2 className="section-heading">Матрица поддерживаемых интеграций</h2>
+              <p className="page-eyebrow">03 · Интеграционный контур</p>
+              <h2 className="section-heading">Поддерживаемые корпоративные системы и сервисы</h2>
             </div>
             <p className="section-sub">
-              Подключаемся к готовым облачным сервисам и пишем коннекторы под внутренние ERP/CRM через REST, GraphQL и
-              webhooks.
+              Интегрируемся с типовыми облачными платформами и разрабатываем выделенные коннекторы к внутренним ERP/CRM
+              через REST, GraphQL и webhooks.
             </p>
           </div>
 
@@ -123,8 +125,8 @@ export function ProcessSecurityPage() {
         <div className="page-container">
           <div className="section-head-row">
             <div>
-              <p className="page-eyebrow">04 · FAQ</p>
-              <h2 className="section-heading">Частые вопросы о внедрении</h2>
+              <p className="page-eyebrow">04 · Вопросы и ответы</p>
+              <h2 className="section-heading">Ключевые вопросы по внедрению и эксплуатации</h2>
             </div>
           </div>
 
@@ -136,7 +138,7 @@ export function ProcessSecurityPage() {
               className="btn-dark"
               onClick={() => navigate('/about#contact', { state: { focusForm: true, ts: Date.now() } })}
             >
-              Обсудить архитектуру под ваш бизнес
+              Запросить архитектурную оценку
               <span className="btn-arrow" aria-hidden="true">
                 →
               </span>

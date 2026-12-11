@@ -30,7 +30,7 @@ export function Footer() {
           </div>
 
           <div className="site-footer-col">
-            <h3>Пресеты конструктора</h3>
+            <h3>Конфигурации агентов</h3>
             <ul className="site-footer-links">
               {CONSTRUCTOR_PRESETS.map((preset) => (
                 <li key={preset.id}>
@@ -58,7 +58,7 @@ export function Footer() {
               )}
               <li>
                 <Link to="/about#contact" state={{ focusForm: true }}>
-                  Оставить заявку →
+                  Направить запрос →
                 </Link>
               </li>
             </ul>
@@ -70,7 +70,8 @@ export function Footer() {
             © {SITE.legal.year} {SITE.legal.company}. {SITE.contacts.location}
           </span>
           <div className="site-footer-legal">
-            <Link to="/privacy">Политика конфиденциальности</Link>
+            <Link to="/privacy">Политика обработки ПДн</Link>
+            <Link to="/consent">Согласие на обработку ПДн</Link>
           </div>
         </div>
       </div>

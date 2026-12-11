@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ACCESS_POLICY_OPTIONS,
@@ -14,12 +14,12 @@ import {
   LLM_CLASS_OPTIONS,
   MEMORY_DEPTH_OPTIONS,
   POPULAR_INTEGRATION_IDS,
-  PROMPT_QUICK_RULES,
   RAG_SOURCES,
   ROLE_PRESETS,
   TONE_OPTIONS,
   VOICE_ENGINE_OPTIONS,
   buildDefaultPrompt,
+  getQuickRulesForRole,
   type AgentConfig,
   type ChannelId,
   type ConnectorAccessMode,
@@ -72,6 +72,16 @@ const SHORT_ACCESS_POLICY: Record<string, string> = {
   'read-only-strict': 'Только чтение',
 }
 
+function isPromptCustomizedValue(config: AgentConfig, promptText: string): boolean {
+  const defaultPrompt = buildDefaultPrompt({
+    rolePreset: config.intelligence.rolePreset,
+    customRole: config.intelligence.customRole,
+    toneOfVoice: config.intelligence.toneOfVoice,
+    maxDiscountPct: config.security.maxDiscountPct,
+  }).trim()
+  return promptText.trim() !== defaultPrompt
+}
+
 function syncPromptIfAuto(next: AgentConfig): AgentConfig {
   if (next.intelligence.isPromptCustomized) return next
   return {
@@ -98,6 +108,7 @@ export function NodeConfigPanels({
   const [showAllApis, setShowAllApis] = useState(false)
   const [promptExpanded, setPromptExpanded] = useState(false)
   const [thresholdOpen, setThresholdOpen] = useState(false)
+  const thresholdRef = useRef<HTMLDivElement>(null)
   const [apiSearch, setApiSearch] = useState('')
   const [apiCategory, setApiCategory] = useState<'all' | IntegrationCategoryId | 'custom'>('all')
 
@@ -110,6 +121,29 @@ export function NodeConfigPanels({
 
   const isExpert = config.mode === 'expert'
   const apiExpanded = isExpert || showAllApis
+  const isStrictReadOnly = config.security.accessPolicy === 'read-only-strict'
+  const quickRules = useMemo(
+    () => getQuickRulesForRole(config.intelligence.rolePreset),
+    [config.intelligence.rolePreset],
+  )
+
+  useEffect(() => {
+    if (!thresholdOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (thresholdRef.current && !thresholdRef.current.contains(event.target as Node)) {
+        setThresholdOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setThresholdOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [thresholdOpen])
 
   useEffect(() => {
     if (!promptExpanded) return
@@ -241,27 +275,45 @@ export function NodeConfigPanels({
       intelligence: {
         ...prev.intelligence,
         systemPrompt: value,
-        isPromptCustomized: true,
+        isPromptCustomized: isPromptCustomizedValue(prev, value),
       },
     }))
   }
 
   const handleAppendRule = (rule: string) => {
     onChange((prev) => {
-      const current = prev.intelligence.systemPrompt.trim()
-      const hasRule = current.includes(rule)
-      const nextPrompt = hasRule
-        ? current.replace(rule, '').replace(/\s{2,}/g, ' ').trim()
-        : current
-          ? `${current} ${rule}`
-          : rule
+      const raw = prev.intelligence.systemPrompt
+      const ruleTrimmed = rule.trim()
+      const hasRule = raw.includes(rule)
+      let nextPrompt: string
+
+      if (hasRule) {
+        const lines = raw.split('\n')
+        const nextLines: string[] = []
+        for (const line of lines) {
+          if (line.trim() === ruleTrimmed) {
+            continue
+          }
+          if (line.includes(rule)) {
+            const cleaned = line.replace(rule, '').replace(/ {2,}/g, ' ').trimEnd()
+            if (cleaned.trim() !== '') nextLines.push(cleaned)
+          } else {
+            nextLines.push(line)
+          }
+        }
+        nextPrompt = nextLines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+      } else {
+        const trimmed = raw.trimEnd()
+        nextPrompt = trimmed ? `${trimmed}\n${rule}` : rule
+      }
+
       return {
         ...prev,
         presetId: 'custom',
         intelligence: {
           ...prev.intelligence,
           systemPrompt: nextPrompt,
-          isPromptCustomized: true,
+          isPromptCustomized: isPromptCustomizedValue(prev, nextPrompt),
         },
       }
     })
@@ -339,7 +391,7 @@ export function NodeConfigPanels({
           />
 
           <div className="ctor-chips ctor-chips--compact">
-            {PROMPT_QUICK_RULES.map((item) => {
+            {quickRules.map((item) => {
               const applied = config.intelligence.systemPrompt.includes(item.rule)
               return (
                 <button
@@ -625,7 +677,7 @@ export function NodeConfigPanels({
               className="ctor-chip ctor-chip--more"
               onClick={() => setShowAllApis(true)}
             >
-              + Ещё {hiddenApiCount > 0 ? hiddenApiCount : ''} / Свой API
+              {hiddenApiCount > 0 ? `+ Ещё ${hiddenApiCount} / Свой API` : '+ Свой API'}
             </button>
           </div>
         ) : (
@@ -682,13 +734,19 @@ export function NodeConfigPanels({
                       {active && (
                         <button
                           type="button"
-                          className="ctor-api-mode"
-                          title="Нажмите, чтобы переключить Чтение / Запись"
-                          onClick={() =>
-                            setIntegrationAccess(item.id, access === 'read-only' ? 'read-write' : 'read-only')
+                          className={isStrictReadOnly ? 'ctor-api-mode is-locked' : 'ctor-api-mode'}
+                          disabled={isStrictReadOnly}
+                          title={
+                            isStrictReadOnly
+                              ? 'Выбрана политика «Только чтение» — запись отключена'
+                              : 'Нажмите, чтобы переключить Чтение / Запись'
                           }
+                          onClick={() => {
+                            if (isStrictReadOnly) return
+                            setIntegrationAccess(item.id, access === 'read-only' ? 'read-write' : 'read-only')
+                          }}
                         >
-                          {access === 'read-only' ? 'Чтение' : 'Запись'}
+                          {isStrictReadOnly ? 'Чтение (политика)' : access === 'read-only' ? 'Чтение' : 'Запись'}
                         </button>
                       )}
                     </div>
@@ -781,7 +839,8 @@ export function NodeConfigPanels({
                   {config.customConnectors.map((conn) => (
                     <span key={conn.id} className="ctor-custom-tag">
                       <span>
-                        {conn.name} · {conn.protocol} · {conn.accessMode === 'read-only' ? 'Чтение' : 'Запись'}
+                        {conn.name} · {conn.protocol} ·{' '}
+                        {isStrictReadOnly ? 'Чтение (политика)' : conn.accessMode === 'read-only' ? 'Чтение' : 'Запись'}
                       </span>
                       <button
                         type="button"
@@ -894,7 +953,7 @@ export function NodeConfigPanels({
               <span id="ctor-threshold-label" className="ctor-label">
                 Порог суммы без согласования
               </span>
-              <div className="ctor-dropdown">
+              <div className="ctor-dropdown" ref={thresholdRef}>
                 <button
                   id="ctor-threshold"
                   type="button"
@@ -1095,7 +1154,7 @@ export function NodeConfigPanels({
               />
 
               <div className="ctor-chips ctor-chips--compact">
-                {PROMPT_QUICK_RULES.map((item) => {
+                {quickRules.map((item) => {
                   const applied = config.intelligence.systemPrompt.includes(item.rule)
                   return (
                     <button

@@ -1,20 +1,22 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
 import {
   FLOW_NODES,
   buildArchitectureSpecJson,
   generateSimulationTrace,
+  getSimulationScenarios,
   type AgentConfig,
   type ArchitecturePassportData,
+  type DeploymentContourId,
   type FlowNodeId,
   type SimulationVariant,
 } from '../../data/constructor'
 
-const SCENARIO_BUTTONS: { id: SimulationVariant; label: string }[] = [
-  { id: 'standard', label: 'Обычный клиент' },
-  { id: 'guardrail', label: 'Скидка 25%' },
-  { id: 'complex', label: 'Сложный вопрос' },
-]
+export function formatContourShort(contour: DeploymentContourId): string {
+  if (contour === 'on-premise') return 'On-premise'
+  if (contour === 'dedicated-vpc') return 'VPC'
+  return '152-ФЗ'
+}
 
 export function ConstructorSimulation({
   config,
@@ -32,14 +34,24 @@ export function ConstructorSimulation({
   const [variant, setVariant] = useState<SimulationVariant>('standard')
   const [customDraft, setCustomDraft] = useState('')
   const [activeCustomText, setActiveCustomText] = useState('')
-  const [showTechLogs, setShowTechLogs] = useState(false)
+  const isExpert = config.mode === 'expert'
+  const [showTechLogs, setShowTechLogs] = useState(isExpert)
   const [viewMode, setViewMode] = useState<'dialogue' | 'json'>('dialogue')
   const [draftApproved, setDraftApproved] = useState(false)
   const [runKey, setRunKey] = useState(0)
   const [visibleCount, setVisibleCount] = useState(1)
+  const streamRef = useRef<HTMLDivElement>(null)
 
-  const isExpert = config.mode === 'expert'
-  const logsVisible = showTechLogs || isExpert
+  const [debouncedTextFields, setDebouncedTextFields] = useState(() => ({
+    systemPrompt: config.intelligence.systemPrompt,
+    customRole: config.intelligence.customRole,
+  }))
+
+  useEffect(() => {
+    setShowTechLogs(isExpert)
+  }, [isExpert])
+
+  const logsVisible = showTechLogs
 
   useEffect(() => {
     if (!isExpert && viewMode === 'json') {
@@ -47,9 +59,45 @@ export function ConstructorSimulation({
     }
   }, [isExpert, viewMode])
 
+  useEffect(() => {
+    if (config.presetId !== 'custom') {
+      setDebouncedTextFields({
+        systemPrompt: config.intelligence.systemPrompt,
+        customRole: config.intelligence.customRole,
+      })
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedTextFields({
+        systemPrompt: config.intelligence.systemPrompt,
+        customRole: config.intelligence.customRole,
+      })
+    }, 380)
+    return () => window.clearTimeout(timer)
+  }, [config.presetId, config.intelligence.systemPrompt, config.intelligence.customRole])
+
+  const simConfig = useMemo<AgentConfig>(() => {
+    if (
+      debouncedTextFields.systemPrompt === config.intelligence.systemPrompt &&
+      debouncedTextFields.customRole === config.intelligence.customRole
+    ) {
+      return config
+    }
+    return {
+      ...config,
+      intelligence: {
+        ...config.intelligence,
+        systemPrompt: debouncedTextFields.systemPrompt,
+        customRole: debouncedTextFields.customRole,
+      },
+    }
+  }, [config, debouncedTextFields])
+
+  const scenarioButtons = useMemo(() => getSimulationScenarios(simConfig), [simConfig])
+
   const trace = useMemo(
-    () => generateSimulationTrace(config, variant, activeCustomText || undefined),
-    [config, variant, activeCustomText],
+    () => generateSimulationTrace(simConfig, variant, activeCustomText || undefined),
+    [simConfig, variant, activeCustomText],
   )
 
   const liveJson = useMemo(
@@ -60,33 +108,33 @@ export function ConstructorSimulation({
   const configSignature = useMemo(
     () =>
       [
-        config.mode,
-        config.channels.join(','),
-        config.intelligence.rolePreset,
-        config.intelligence.customRole,
-        config.intelligence.toneOfVoice,
-        config.intelligence.ragSources.join(','),
-        config.intelligence.memoryDepth,
-        config.intelligence.llmClass,
-        config.intelligence.voiceEngine,
-        config.intelligence.indexSync,
-        config.intelligence.isPromptCustomized ? config.intelligence.systemPrompt : '',
-        config.integrations.map((id) => `${id}:${config.integrationAccess[id] ?? ''}`).join(','),
-        config.customConnectors
+        simConfig.mode,
+        simConfig.channels.join(','),
+        simConfig.intelligence.rolePreset,
+        simConfig.intelligence.customRole,
+        simConfig.intelligence.toneOfVoice,
+        simConfig.intelligence.ragSources.join(','),
+        simConfig.intelligence.memoryDepth,
+        simConfig.intelligence.llmClass,
+        simConfig.intelligence.voiceEngine,
+        simConfig.intelligence.indexSync,
+        simConfig.intelligence.isPromptCustomized ? simConfig.intelligence.systemPrompt : '',
+        simConfig.integrations.map((id) => `${id}:${simConfig.integrationAccess[id] ?? ''}`).join(','),
+        simConfig.customConnectors
           .map((c) => `${c.name}:${c.protocol}:${c.accessMode}:${c.authType}`)
           .join(','),
-        config.security.maxDiscountPct,
-        config.security.approvalThreshold,
-        config.security.deploymentContour,
-        config.security.hitlMode,
-        config.security.escalationSla,
-        config.security.escalationTriggers.join(','),
-        config.security.accessPolicy,
-        config.security.auditLogs ? config.security.logRetentionDays : 'off',
+        simConfig.security.maxDiscountPct,
+        simConfig.security.approvalThreshold,
+        simConfig.security.deploymentContour,
+        simConfig.security.hitlMode,
+        simConfig.security.escalationSla,
+        simConfig.security.escalationTriggers.join(','),
+        simConfig.security.accessPolicy,
+        simConfig.security.auditLogs ? simConfig.security.logRetentionDays : 'off',
         variant,
         activeCustomText,
       ].join('|'),
-    [config, variant, activeCustomText],
+    [simConfig, variant, activeCustomText],
   )
 
   const totalSteps = trace.steps.length
@@ -112,6 +160,20 @@ export function ConstructorSimulation({
     return () => window.clearInterval(timer)
   }, [configSignature, runKey, totalSteps])
 
+  useEffect(() => {
+    if (viewMode !== 'dialogue') return
+    const el = streamRef.current
+    if (!el) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const raf = window.requestAnimationFrame(() => {
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: reduced ? 'auto' : 'smooth',
+      })
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [visibleCount, draftApproved, viewMode, configSignature, runKey])
+
   const isComplete = visibleCount >= totalSteps
   const incomingStep = trace.steps[0]
   const actionSteps = trace.steps.slice(1, 4)
@@ -135,12 +197,7 @@ export function ConstructorSimulation({
     setRunKey((k) => k + 1)
   }
 
-  const contourShort =
-    config.security.deploymentContour === 'on-premise'
-      ? 'On-premise'
-      : config.security.deploymentContour === 'dedicated-vpc'
-        ? 'VPC'
-        : '152-ФЗ'
+  const contourShort = formatContourShort(config.security.deploymentContour)
 
   return (
     <aside id="ctor-runtime" className="rt-shell" aria-label="Живой рантайм агента">
@@ -215,6 +272,7 @@ export function ConstructorSimulation({
               <>
                 <button
                   type="button"
+                  aria-pressed={logsVisible}
                   className={logsVisible ? 'rt-micro-btn is-active' : 'rt-micro-btn'}
                   onClick={() => setShowTechLogs((prev) => !prev)}
                 >
@@ -242,6 +300,21 @@ export function ConstructorSimulation({
           ))}
         </div>
 
+        {trace.warnings.length > 0 && (
+          <div className="rt-warning-bar" role="status" aria-live="polite">
+            <span className="rt-warning-icon" aria-hidden="true">
+              !
+            </span>
+            <div className="rt-warning-list">
+              {trace.warnings.map((warning) => (
+                <span key={warning} className="rt-warning-item">
+                  {warning}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         {viewMode === 'json' ? (
           <div className="rt-json-wrap" data-lenis-prevent="">
             <pre className="rt-live-json" tabIndex={0} data-lenis-prevent="">
@@ -251,7 +324,7 @@ export function ConstructorSimulation({
         ) : (
           <>
             {/* Live dialogue stream */}
-            <div className="rt-stream" data-lenis-prevent="">
+            <div className="rt-stream" ref={streamRef} data-lenis-prevent="">
               {/* Client incoming message */}
               <motion.div
                 key={`in-${configSignature}-${runKey}`}
@@ -260,7 +333,7 @@ export function ConstructorSimulation({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22 }}
               >
-                <span className="rt-msg-who">Клиент · {trace.channelName}</span>
+                <span className="rt-msg-who">{trace.incomingAuthor}</span>
                 <p className="rt-msg-body">{incomingStep.text}</p>
               </motion.div>
 
@@ -317,7 +390,9 @@ export function ConstructorSimulation({
                         ? 'Черновик · ждёт менеджера'
                         : draftApproved
                           ? 'Агент Suntra · подтверждено ✓'
-                          : 'Агент Suntra'}
+                          : trace.isEscalated
+                            ? 'Агент Suntra · эскалация'
+                            : 'Агент Suntra'}
                     </span>
                     <span className="rt-msg-time">{trace.latencyLabel}</span>
                   </div>
@@ -351,7 +426,7 @@ export function ConstructorSimulation({
             {/* Interactive test triggers + custom question input */}
             <div className="rt-controls">
               <div className="rt-scenarios" role="group" aria-label="Тестовые ситуации">
-                {SCENARIO_BUTTONS.map((btn) => {
+                {scenarioButtons.map((btn) => {
                   const active = !activeCustomText && variant === btn.id
                   return (
                     <button
@@ -367,11 +442,32 @@ export function ConstructorSimulation({
                 })}
               </div>
 
+              {activeCustomText && (
+                <div className="rt-custom-pill">
+                  <span className="rt-custom-pill-label" title={activeCustomText}>
+                    Свой запрос: «{activeCustomText}»
+                  </span>
+                  <button
+                    type="button"
+                    className="rt-custom-pill-clear"
+                    onClick={() => {
+                      setActiveCustomText('')
+                      setRunKey((k) => k + 1)
+                    }}
+                    aria-label="Сбросить свой запрос и вернуться к сценарию"
+                    title="Вернуться к выбранному сценарию"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+
               <form className="rt-input-row" onSubmit={handleSendCustom}>
                 <input
                   type="text"
                   className="rt-input"
-                  placeholder="Проверьте сценарий: цена, 1С, скидка, возврат..."
+                  placeholder={trace.inputPlaceholder}
+                  aria-label="Свой тестовый запрос"
                   value={customDraft}
                   onChange={(e) => setCustomDraft(e.target.value)}
                 />

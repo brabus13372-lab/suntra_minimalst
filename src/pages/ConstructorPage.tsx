@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { LaunchDrawer, type DrawerTab } from '../components/constructor/ArchitecturePassport'
-import { ConstructorSimulation } from '../components/constructor/ConstructorSimulation'
+import { ConstructorSimulation, formatContourShort } from '../components/constructor/ConstructorSimulation'
 import { GlossaryModal } from '../components/constructor/GlossaryModal'
 import { NodeConfigPanels } from '../components/constructor/NodeConfigPanels'
 import { PageShell } from '../components/layout/PageShell'
@@ -55,8 +55,18 @@ export function ConstructorPage() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('brief')
   const [glossaryOpen, setGlossaryOpen] = useState(false)
+  const didSkipInitialPresetSync = useRef(restoreDraftRequested)
 
   useEffect(() => {
+    if (didSkipInitialPresetSync.current) {
+      didSkipInitialPresetSync.current = false
+      if (config.presetId === 'custom' && searchParams.has('preset')) {
+        setSearchParams({}, { replace: true })
+      } else if (config.presetId !== 'custom' && presetParam !== config.presetId) {
+        setSearchParams({ preset: config.presetId }, { replace: true })
+      }
+      return
+    }
     if (isPresetId(presetParam) && presetParam !== config.presetId) {
       setConfig((prev) => createConfigFromPreset(presetParam, prev.mode))
     }
@@ -70,6 +80,7 @@ export function ConstructorPage() {
   }, [config.presetId, searchParams, setSearchParams])
 
   const passport = useMemo(() => computeArchitecturePassport(config), [config])
+  const contourShort = formatContourShort(config.security.deploymentContour)
 
   const draftSnapshot = useMemo<ConstructorDraftSnapshot>(() => {
     const briefText = buildArchitectureBriefText(config, passport)
@@ -229,6 +240,8 @@ export function ConstructorPage() {
       <div className="ctor-mobile-bar" role="region" aria-label="Действия конструктора">
         <div className="ctor-mobile-bar-meta">
           <span>{passport.launchDaysLabel}</span>
+          <span>·</span>
+          <span>{contourShort}</span>
           <span>·</span>
           <span>{passport.apiConnectorsCount} API</span>
         </div>

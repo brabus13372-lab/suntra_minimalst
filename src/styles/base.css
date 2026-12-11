@@ -138,12 +138,9 @@ button {
   .btn-arrow,
   .card-plus,
   .faq-plus,
-  .catalog-card,
-  .case-card,
   .section-rail-label,
   .section-rail-bar,
-  .header-burger span,
-  .roi-range::-webkit-slider-thumb {
+  .header-burger span {
     transition-property: color, background-color, border-color, opacity;
     transition-duration: 0.12s;
   }
@@ -166,11 +163,7 @@ button {
   .btn-dark:hover .btn-arrow,
   .btn-light:hover .btn-arrow,
   .btn-ghost-light:hover .btn-arrow,
-  .btn-ghost-dark:hover .btn-arrow,
-  .case-card:hover .case-card-open .btn-arrow,
-  .case-card:focus-within .case-card-open .btn-arrow,
-  .case-card:hover,
-  .roi-range::-webkit-slider-thumb:hover {
+  .btn-ghost-dark:hover .btn-arrow {
     transform: none;
   }
 }

@@ -180,13 +180,34 @@ export function LaunchDrawer({
                     </div>
                   </div>
 
+                  {passport.warnings.length > 0 && (
+                    <div className="drawer-warnings" role="status" aria-label="Предупреждения конфигурации">
+                      <span className="ctor-label">Обратите внимание</span>
+                      <ul className="drawer-warnings-list">
+                        {passport.warnings.map((warning) => (
+                          <li key={warning} className="drawer-warning-item">
+                            <span className="drawer-warning-icon" aria-hidden="true">
+                              !
+                            </span>
+                            <span>{warning}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   <div className="drawer-checklist">
                     <span className="ctor-label">Для старта пилота</span>
                     <ul>
                       {passport.checklist.map((item) => (
                         <li key={item.id}>
-                          <span>{item.required ? '●' : '○'}</span>
-                          <span>{item.label}</span>
+                          <span className="drawer-check-bullet" aria-hidden="true">
+                            {item.required ? '●' : '○'}
+                          </span>
+                          <div className="drawer-check-text">
+                            <span className="drawer-check-label">{item.label}</span>
+                            {item.detail && <span className="drawer-check-detail">{item.detail}</span>}
+                          </div>
                         </li>
                       ))}
                     </ul>

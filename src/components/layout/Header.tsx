@@ -166,6 +166,15 @@ export function Header() {
           </nav>
 
           <div className="header-actions">
+            <NavLink
+              to="/portal"
+              className={({ isActive }) =>
+                isActive ? 'header-portal-link active' : 'header-portal-link'
+              }
+            >
+              Кабинет
+            </NavLink>
+
             <button type="button" className="header-cta" onClick={handleDiscussClick}>
               Обсудить задачу
               <span className="btn-arrow" aria-hidden="true">
@@ -230,6 +239,14 @@ export function Header() {
                   <span className="mobile-menu-index">{item.index}</span>
                 </Link>
               ))}
+              <Link
+                to="/portal"
+                className="mobile-menu-link"
+                onClick={() => setMenuOpen(false)}
+              >
+                <span>Кабинет</span>
+                <span className="mobile-menu-index">05</span>
+              </Link>
             </nav>
 
             <div className="mobile-menu-footer">

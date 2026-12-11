@@ -222,7 +222,7 @@ export function LeadForm({
       }
       window.open(telegramUrl, '_blank', 'noopener,noreferrer')
       setTelegramHandoff({
-        message: 'Бриф собран и передан в Telegram. Если окно не открылось автоматически, нажмите кнопку ниже.',
+        message: 'Бриф сформирован для передачи через Telegram. Если приложение не открылось, воспользуйтесь кнопками ниже.',
         payload,
         telegramUrl,
       })
@@ -260,10 +260,10 @@ export function LeadForm({
       <div className="process-done-box" role="status">
         <p className="process-done">{telegramHandoff.message}</p>
         <p className="process-done-meta">
-          Текст заявки уже подставлен в сообщение Telegram
+          Текст запроса подготовлен для отправки в Telegram
           {telegramHandoff.payload.file
-            ? ` (документ «${telegramHandoff.payload.file.name}» приложите к чату вручную).`
-            : ' — осталось нажать «Отправить».'}
+            ? ` (файл «${telegramHandoff.payload.file.name}» необходимо прикрепить в диалоге вручную).`
+            : ' — подтвердите отправку в открывшемся окне либо воспользуйтесь корпоративной почтой.'}
         </p>
         <div className="process-done-actions">
           <a
@@ -309,7 +309,7 @@ export function LeadForm({
       <div className="process-done-box" role="status">
         <p className="process-done">{sentMessage}</p>
         <p className="process-done-meta">
-          Нужен срочный ответ? Напишите нам напрямую в Telegram ({SITE.contacts.telegramHandle}).
+          Для оперативного согласования можно также направить сообщение в Telegram ({SITE.contacts.telegramHandle}).
         </p>
         <div className="process-done-actions">
           <button
@@ -340,15 +340,15 @@ export function LeadForm({
   const resolvedPlaceholder =
     ideaPlaceholder ??
     (selectedAgent
-      ? `Расскажите, как должен работать «${selectedAgent.toLowerCase()}» в вашей компании...`
-      : 'Например: нужно отвечать клиентам в Telegram и передавать заявки в CRM...')
+      ? `Опишите требования к работе направления «${selectedAgent.toLowerCase()}» в вашей компании...`
+      : 'Например: обработка входящих обращений в Telegram и передача квалифицированных сделок в CRM...')
 
   const computedRows = Math.max(ideaRows, Math.min(8, idea.split('\n').length + 1))
   const effectiveSubmitLabel = IS_REMOTE_LEAD_ENABLED
     ? submitLabel
     : architectureBrief
-      ? 'Отправить бриф агента в Telegram'
-      : 'Отправить бриф в Telegram'
+      ? 'Направить бриф конфигурации в Telegram'
+      : 'Направить бриф в Telegram'
 
   const combinedTags = constructorDraft
     ? [...constructorDraft.channelLabels.slice(0, 3), ...constructorDraft.apiLabels.slice(0, 3)]
@@ -479,9 +479,9 @@ export function LeadForm({
       {!architectureBrief && !availableDraft && showConstructorBridge && (
         <div className="brief-bridge-bar">
           <div className="brief-bridge-copy">
-            <span className="brief-bridge-eyebrow">Точнее оценить задачу</span>
+            <span className="brief-bridge-eyebrow">Детализация технического задания</span>
             <span className="brief-bridge-text">
-              Соберите каналы, CRM и правила в конструкторе — бриф прикрепится сюда автоматически.
+              Сформируйте каналы, интеграции и правила в конструкторе — спецификация прикрепится к запросу автоматически.
             </span>
           </div>
           <Link to="/constructor" className="brief-bridge-btn">
@@ -667,9 +667,8 @@ export function LeadForm({
             }}
           />
           <span>
-            Согласен на обработку данных согласно{' '}
-            <Link to="/privacy">политике конфиденциальности</Link>{' '}
-            <span aria-hidden="true">*</span>
+            Даю <Link to="/consent">согласие на обработку персональных данных</Link> и подтверждаю ознакомление с{' '}
+            <Link to="/privacy">Политикой обработки персональных данных</Link> <span aria-hidden="true">*</span>
           </span>
         </label>
         {fieldErrors.consent && (
@@ -696,13 +695,13 @@ export function LeadForm({
         </button>
 
         <div className="process-trust-foot">
-          <span>NDA до старта</span>
+          <span>NDA до передачи материалов</span>
           <span aria-hidden="true">·</span>
-          <span>Ответ инженера до 2 часов</span>
+          <span>Ответ архитектора до 2 часов</span>
           {!IS_REMOTE_LEAD_ENABLED && (
             <>
               <span aria-hidden="true">·</span>
-              <span>Готовый текст подставится в Telegram</span>
+              <span>Откроется окно Telegram с текстом запроса</span>
             </>
           )}
         </div>
