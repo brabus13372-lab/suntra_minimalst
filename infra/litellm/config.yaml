@@ -1,0 +1,83 @@
+model_list:
+  # ============================================================================
+  # Contour A — Commercial / OpenRouter ZDR (No-Training, data_collection: deny)
+  # ============================================================================
+  - model_name: contour-a-router
+    litellm_params:
+      model: openrouter/deepseek/deepseek-chat
+      api_key: os.environ/OPENROUTER_API_KEY
+      extra_body:
+        provider:
+          data_collection: deny
+          zdr: true
+
+  - model_name: contour-a-router
+    litellm_params:
+      model: openrouter/openai/gpt-4o-mini
+      api_key: os.environ/OPENROUTER_API_KEY
+      extra_body:
+        provider:
+          data_collection: deny
+          zdr: true
+
+  - model_name: contour-a-executor
+    litellm_params:
+      model: openrouter/anthropic/claude-3.5-sonnet
+      api_key: os.environ/OPENROUTER_API_KEY
+      extra_body:
+        provider:
+          data_collection: deny
+          zdr: true
+
+  - model_name: contour-a-executor
+    litellm_params:
+      model: openrouter/openai/gpt-4o
+      api_key: os.environ/OPENROUTER_API_KEY
+      extra_body:
+        provider:
+          data_collection: deny
+          zdr: true
+
+  - model_name: contour-a-reasoning
+    litellm_params:
+      model: openrouter/deepseek/deepseek-reasoner
+      api_key: os.environ/OPENROUTER_API_KEY
+      extra_body:
+        provider:
+          data_collection: deny
+          zdr: true
+
+  # ============================================================================
+  # Contour B — Strict 152-FZ RF-Only (OpenAI-compatible Russian endpoint)
+  # ============================================================================
+  - model_name: contour-b-router
+    litellm_params:
+      model: openai/qwen2.5-72b-instruct
+      api_base: os.environ/RU_LLM_API_BASE
+      api_key: os.environ/RU_LLM_API_KEY
+
+  - model_name: contour-b-executor
+    litellm_params:
+      model: openai/qwen2.5-72b-instruct
+      api_base: os.environ/RU_LLM_API_BASE
+      api_key: os.environ/RU_LLM_API_KEY
+
+  - model_name: contour-b-reasoning
+    litellm_params:
+      model: openai/yandexgpt-pro
+      api_base: os.environ/RU_LLM_API_BASE
+      api_key: os.environ/RU_LLM_API_KEY
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 2
+  timeout: 10
+  fallbacks:
+    - contour-a-executor:
+        - contour-a-router
+    - contour-b-executor:
+        - contour-b-router
+
+litellm_settings:
+  drop_params: true
+  master_key: os.environ/LITELLM_MASTER_KEY

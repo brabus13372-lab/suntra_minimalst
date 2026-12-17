@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { PageShell } from '../components/layout/PageShell'
-import { AgentTab } from '../components/portal/AgentTab'
-import { CasesTab } from '../components/portal/CasesTab'
+import { Link, useNavigate } from 'react-router-dom'
+import { BrandLogo } from '../components/layout/BrandLogo'
 import { DialogsTab } from '../components/portal/DialogsTab'
+import { OverviewTab } from '../components/portal/OverviewTab'
 import { PORTAL_PROFILE_LIST } from '../data/portal'
+import { useLenis } from '../hooks/useLenis'
 import {
   getAgentOverview,
   getPortalSession,
-  listCases,
   listDialogs,
   listFeedback,
   logoutPortal,
   resolveApproval,
-  runSandboxTest,
+  resumeDialogAi,
   submitMessageFeedback,
   switchDemoProfile,
   toggleAgentStatus,
@@ -23,7 +22,6 @@ import type {
   ApprovalResolution,
   FeedbackIssueType,
   PortalAgentOverview,
-  PortalCase,
   PortalDialog,
   PortalFeedbackItem,
   PortalProfileId,
@@ -31,7 +29,13 @@ import type {
   PortalTabId,
 } from '../types/portal'
 
+const PROFILE_SWITCH_LABELS: Record<PortalProfileId, string> = {
+  'sales-b2b': 'Продажи B2B',
+  'support-ru': 'Поддержка',
+}
+
 export function PortalPage() {
+  useLenis(true)
   const navigate = useNavigate()
   const showDemoSwitcher =
     (import.meta.env as Record<string, string | undefined>)
@@ -41,11 +45,10 @@ export function PortalPage() {
   const [session, setSession] = useState<PortalSession | null>(null)
   const [overview, setOverview] = useState<PortalAgentOverview | null>(null)
   const [dialogs, setDialogs] = useState<PortalDialog[]>([])
-  const [cases, setCases] = useState<PortalCase[]>([])
   const [feedbackItems, setFeedbackItems] = useState<PortalFeedbackItem[]>([])
 
-  const [activeTab, setActiveTab] = useState<PortalTabId>('agent')
-  const [caseFilter, setCaseFilter] = useState<string>('all')
+  const [activeTab, setActiveTab] = useState<PortalTabId>('overview')
+  const [focusedDialogId, setFocusedDialogId] = useState<string | null>(null)
   const [isTogglingStatus, setIsTogglingStatus] = useState(false)
   const [switchingProfile, setSwitchingProfile] = useState(false)
 
@@ -54,13 +57,11 @@ export function PortalPage() {
 
   const loadBundle = useCallback(async (profileId: PortalProfileId) => {
     const seq = ++loadSeqRef.current
-    const [nextOverview, nextDialogs, nextCases, nextFeedback] =
-      await Promise.all([
-        getAgentOverview(profileId),
-        listDialogs(profileId),
-        listCases(profileId),
-        listFeedback(profileId),
-      ])
+    const [nextOverview, nextDialogs, nextFeedback] = await Promise.all([
+      getAgentOverview(profileId),
+      listDialogs(profileId),
+      listFeedback(profileId),
+    ])
 
     if (!mountedRef.current || loadSeqRef.current !== seq) {
       return
@@ -68,7 +69,6 @@ export function PortalPage() {
 
     setOverview(nextOverview)
     setDialogs(nextDialogs)
-    setCases(nextCases)
     setFeedbackItems(nextFeedback)
   }, [])
 
@@ -96,22 +96,22 @@ export function PortalPage() {
     }
   }, [loadBundle, navigate])
 
-  const awaitingCount = useMemo(
-    () => dialogs.filter((d) => d.status === 'awaiting_approval').length,
+  const awaitingDialogs = useMemo(
+    () => dialogs.filter((d) => d.status === 'awaiting_approval'),
     [dialogs],
   )
 
-  const dialogCountByCase = useMemo(() => {
-    const counts: Record<string, number> = {}
-    for (const dialog of dialogs) {
-      counts[dialog.primaryCaseCode] =
-        (counts[dialog.primaryCaseCode] ?? 0) + 1
-    }
-    return counts
-  }, [dialogs])
+  const awaitingCount = awaitingDialogs.length
+
+  const canControl = session?.role !== 'client_viewer'
 
   async function handleSwitchProfile(profileId: PortalProfileId) {
-    if (!session || switchingProfile || profileId === session.activeProfileId) {
+    if (
+      !session ||
+      switchingProfile ||
+      profileId === session.activeProfileId ||
+      (session.role !== 'suntra_admin' && !session.isDemo)
+    ) {
       return
     }
     setSwitchingProfile(true)
@@ -119,7 +119,7 @@ export function PortalPage() {
       const updatedSession = await switchDemoProfile(profileId)
       if (!mountedRef.current) return
       setSession(updatedSession)
-      setCaseFilter('all')
+      setFocusedDialogId(null)
       await loadBundle(updatedSession.activeProfileId)
     } finally {
       if (mountedRef.current) {
@@ -134,7 +134,7 @@ export function PortalPage() {
   }
 
   async function handleToggleStatus(nextStatus: AgentRuntimeStatus) {
-    if (!session || isTogglingStatus) return
+    if (!session || isTogglingStatus || !canControl) return
     setIsTogglingStatus(true)
     try {
       const updatedOverview = await toggleAgentStatus(
@@ -156,12 +156,25 @@ export function PortalPage() {
     messageId: string,
     resolution: ApprovalResolution,
   ) {
-    if (!session) return
+    if (!session || !canControl) return
     const updatedDialog = await resolveApproval(
       session.activeProfileId,
       dialogId,
       messageId,
       resolution,
+    )
+    if (mountedRef.current) {
+      setDialogs((prev) =>
+        prev.map((d) => (d.id === updatedDialog.id ? updatedDialog : d)),
+      )
+    }
+  }
+
+  async function handleResumeAi(dialogId: string) {
+    if (!session || !canControl) return
+    const updatedDialog = await resumeDialogAi(
+      session.activeProfileId,
+      dialogId,
     )
     if (mountedRef.current) {
       setDialogs((prev) =>
@@ -186,50 +199,95 @@ export function PortalPage() {
     }
   }
 
-  function handleOpenCaseDialogs(caseCode: string) {
-    setCaseFilter(caseCode)
+  const handleOpenDialog = useCallback((dialogId: string) => {
+    setFocusedDialogId(dialogId)
     setActiveTab('dialogs')
     window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  }, [])
 
-  function handleRunSandbox(input: string) {
-    if (!session) {
-      return Promise.reject(new Error('Сессия не найдена'))
-    }
-    return runSandboxTest(session.activeProfileId, input)
-  }
+  const handleOpenAllDialogs = useCallback(() => {
+    setFocusedDialogId(null)
+    setActiveTab('dialogs')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const handleClearFocusedDialog = useCallback(() => {
+    setFocusedDialogId(null)
+  }, [])
 
   if (loading || !session || !overview) {
     return (
-      <PageShell>
-        <div className="cab-page">
-          <div className="cab-container">
-            <div className="cab-loading mono">Загрузка контура...</div>
-          </div>
-        </div>
-      </PageShell>
+      <div className="cab-fullscreen-loading">
+        <span className="mono">Загрузка кабинета...</span>
+      </div>
     )
   }
 
   return (
-    <PageShell>
-      <div className="cab-page">
-        <div className="cab-container">
-          <header className="cab-topbar">
-            <div className="cab-topbar-meta">
-              <span className="cab-org-label mono">
-                {overview.organizationName} · Договор {overview.contractNumber}
-              </span>
-            </div>
+    <div className="cab-shell">
+      <a href="#main-content" className="skip-link">
+        Перейти к основному контенту
+      </a>
 
-            <div className="cab-topbar-controls">
-              {showDemoSwitcher && (
+      <header className="cab-header">
+        <div className="cab-header-inner">
+          <div className="cab-header-left">
+            <Link
+              to="/"
+              className="cab-brand-link"
+              aria-label="Suntra — перейти на сайт"
+            >
+              <BrandLogo />
+            </Link>
+            <span className="cab-header-divider" aria-hidden="true" />
+            <span className="cab-header-org">{overview.organizationName}</span>
+          </div>
+
+          <nav
+            className="cab-nav"
+            role="tablist"
+            aria-label="Разделы кабинета"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'overview'}
+              className={
+                activeTab === 'overview'
+                  ? 'cab-nav-btn cab-nav-btn--active'
+                  : 'cab-nav-btn'
+              }
+              onClick={() => setActiveTab('overview')}
+            >
+              Обзор
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'dialogs'}
+              className={
+                activeTab === 'dialogs'
+                  ? 'cab-nav-btn cab-nav-btn--active'
+                  : 'cab-nav-btn'
+              }
+              onClick={() => setActiveTab('dialogs')}
+            >
+              <span>Диалоги</span>
+              {awaitingCount > 0 && (
+                <span className="cab-nav-count mono">{awaitingCount}</span>
+              )}
+            </button>
+          </nav>
+
+          <div className="cab-header-right">
+            {showDemoSwitcher &&
+              (session.isDemo || session.role === 'suntra_admin') && (
                 <div
-                  className="cab-demo-switcher"
+                  className="cab-profile-switch"
                   role="group"
-                  aria-label="Переключение демо-сборки"
+                  aria-label="Переключение профиля"
                 >
-                  <span className="cab-demo-label mono">Демо:</span>
                   {PORTAL_PROFILE_LIST.map((profile) => {
                     const isActive = profile.id === session.activeProfileId
                     return (
@@ -238,111 +296,67 @@ export function PortalPage() {
                         type="button"
                         className={
                           isActive
-                            ? 'cab-demo-btn cab-demo-btn--active'
-                            : 'cab-demo-btn'
+                            ? 'cab-profile-btn cab-profile-btn--active'
+                            : 'cab-profile-btn'
                         }
                         aria-pressed={isActive}
                         disabled={switchingProfile}
                         onClick={() => void handleSwitchProfile(profile.id)}
                       >
-                        {profile.shortLabel}
+                        {PROFILE_SWITCH_LABELS[profile.id]}
                       </button>
                     )
                   })}
                 </div>
               )}
 
-              <button
-                type="button"
-                className="cab-logout-btn"
-                onClick={() => void handleLogout()}
-              >
-                Выйти
-              </button>
-            </div>
-          </header>
-
-          <div
-            className="cab-tabs"
-            role="tablist"
-            aria-label="Разделы кабинета"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'agent'}
-              className={
-                activeTab === 'agent' ? 'cab-tab cab-tab--active' : 'cab-tab'
-              }
-              onClick={() => setActiveTab('agent')}
-            >
-              <span className="cab-tab-code mono">01</span>
-              <span>Агент</span>
-            </button>
+            {session.role === 'suntra_admin' && (
+              <Link to="/ops" className="cab-header-link">
+                Ops →
+              </Link>
+            )}
 
             <button
               type="button"
-              role="tab"
-              aria-selected={activeTab === 'dialogs'}
-              className={
-                activeTab === 'dialogs' ? 'cab-tab cab-tab--active' : 'cab-tab'
-              }
-              onClick={() => setActiveTab('dialogs')}
+              className="cab-header-link"
+              onClick={() => void handleLogout()}
             >
-              <span className="cab-tab-code mono">02</span>
-              <span>Диалоги</span>
-              {awaitingCount > 0 && (
-                <span className="cab-tab-badge mono">{awaitingCount}</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'cases'}
-              className={
-                activeTab === 'cases' ? 'cab-tab cab-tab--active' : 'cab-tab'
-              }
-              onClick={() => setActiveTab('cases')}
-            >
-              <span className="cab-tab-code mono">03</span>
-              <span>Кейсы</span>
+              Выйти
             </button>
           </div>
+        </div>
+      </header>
 
+      <main id="main-content" className="cab-main">
+        <div className="cab-container">
           <div role="tabpanel">
-            {activeTab === 'agent' && (
-              <AgentTab
+            {activeTab === 'overview' && (
+              <OverviewTab
                 overview={overview}
-                onToggleStatus={handleToggleStatus}
+                awaitingDialogs={awaitingDialogs}
+                canControl={canControl}
                 isTogglingStatus={isTogglingStatus}
+                onToggleStatus={handleToggleStatus}
+                onOpenDialog={handleOpenDialog}
+                onOpenAllDialogs={handleOpenAllDialogs}
               />
             )}
 
             {activeTab === 'dialogs' && (
               <DialogsTab
                 dialogs={dialogs}
-                cases={cases}
                 feedbackItems={feedbackItems}
-                caseFilter={caseFilter}
-                onCaseFilterChange={setCaseFilter}
+                canControl={canControl}
+                focusedDialogId={focusedDialogId}
+                onClearFocusedDialog={handleClearFocusedDialog}
                 onResolveApproval={handleResolveApproval}
+                onResumeAi={handleResumeAi}
                 onSubmitFeedback={handleSubmitFeedback}
-              />
-            )}
-
-            {activeTab === 'cases' && (
-              <CasesTab
-                profileId={session.activeProfileId}
-                cases={cases}
-                dialogCountByCase={dialogCountByCase}
-                onOpenCaseDialogs={handleOpenCaseDialogs}
-                onRunSandbox={handleRunSandbox}
               />
             )}
           </div>
         </div>
-      </div>
-    </PageShell>
+      </main>
+    </div>
   )
 }

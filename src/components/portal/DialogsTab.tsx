@@ -1,10 +1,8 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type {
   ApprovalResolution,
   DialogStatus,
   FeedbackIssueType,
-  PortalCase,
   PortalDialog,
   PortalFeedbackItem,
   PortalMessage,
@@ -12,15 +10,16 @@ import type {
 
 export type DialogsTabProps = {
   dialogs: PortalDialog[]
-  cases: PortalCase[]
   feedbackItems: PortalFeedbackItem[]
-  caseFilter: string
-  onCaseFilterChange: (caseCode: string) => void
+  canControl: boolean
+  focusedDialogId: string | null
+  onClearFocusedDialog: () => void
   onResolveApproval: (
     dialogId: string,
     messageId: string,
     resolution: ApprovalResolution,
   ) => Promise<void>
+  onResumeAi: (dialogId: string) => Promise<void>
   onSubmitFeedback: (payload: {
     dialogId: string
     messageId: string
@@ -32,30 +31,30 @@ export type DialogsTabProps = {
 type StatusFilter = 'all' | DialogStatus
 
 const STATUS_LABELS: Record<DialogStatus, string> = {
-  resolved: 'Решён',
-  escalated: 'Эскалация',
-  awaiting_approval: 'Ждёт одобрения',
+  resolved: 'Решено ИИ',
+  escalated: 'У менеджера',
+  awaiting_approval: 'Ждёт решения',
 }
 
 const STATUS_BADGE_CLASSES: Record<DialogStatus, string> = {
-  resolved: 'cab-badge--ok',
-  escalated: 'cab-badge--dark',
-  awaiting_approval: 'cab-badge--warn',
+  resolved: 'cab-badge--muted',
+  escalated: 'cab-badge--outline',
+  awaiting_approval: 'cab-badge--dark',
 }
 
 const ISSUE_TYPE_OPTIONS: { value: FeedbackIssueType; label: string }[] = [
   { value: 'wrong_fact', label: 'Ошибка в фактах' },
-  { value: 'wrong_tone', label: 'Неверный тон' },
-  { value: 'missed_case', label: 'Не сработал кейс' },
-  { value: 'should_escalate', label: 'Нужна эскалация' },
+  { value: 'wrong_tone', label: 'Неподходящий тон' },
+  { value: 'missed_case', label: 'Не учтено правило' },
+  { value: 'should_escalate', label: 'Нужно было передать менеджеру' },
   { value: 'other', label: 'Другое' },
 ]
 
 const ISSUE_TYPE_LABELS: Record<FeedbackIssueType, string> = {
   wrong_fact: 'Ошибка в фактах',
-  wrong_tone: 'Неверный тон',
-  missed_case: 'Не сработал кейс',
-  should_escalate: 'Нужна эскалация',
+  wrong_tone: 'Неподходящий тон',
+  missed_case: 'Не учтено правило',
+  should_escalate: 'Нужно было передать менеджеру',
   other: 'Другое',
 }
 
@@ -66,39 +65,14 @@ const ROLE_MODIFIERS: Record<PortalMessage['role'], string> = {
   system: 'cab-msg--system',
 }
 
-function renderHighlightedPii(text: string): ReactNode {
-  const parts = text.split(/(\[[A-Z_]+_\d+\])/g)
-  return parts.map((part, idx) => {
-    if (/^\[[A-Z_]+_\d+\]$/.test(part)) {
-      return (
-        <span key={idx} className="cab-pii-token">
-          {part}
-        </span>
-      )
-    }
-    return <Fragment key={idx}>{part}</Fragment>
-  })
-}
-
-function findPrecedingClientMessage(
-  messages: PortalMessage[],
-  agentMsgIndex: number,
-): PortalMessage | undefined {
-  for (let i = agentMsgIndex - 1; i >= 0; i -= 1) {
-    if (messages[i].role === 'client') {
-      return messages[i]
-    }
-  }
-  return undefined
-}
-
 export function DialogsTab({
   dialogs,
-  cases,
   feedbackItems,
-  caseFilter,
-  onCaseFilterChange,
+  canControl,
+  focusedDialogId,
+  onClearFocusedDialog,
   onResolveApproval,
+  onResumeAi,
   onSubmitFeedback,
 }: DialogsTabProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -106,18 +80,34 @@ export function DialogsTab({
   const [selectedDialogId, setSelectedDialogId] = useState<string>(
     dialogs[0]?.id ?? '',
   )
-  const [expandedXRayId, setExpandedXRayId] = useState<string | null>(null)
-  const [showLlmTextByMsgId, setShowLlmTextByMsgId] = useState<
-    Record<string, boolean>
-  >({})
+  const [expandedBasisId, setExpandedBasisId] = useState<string | null>(null)
   const [openFeedbackMsgId, setOpenFeedbackMsgId] = useState<string | null>(null)
   const [feedbackIssueType, setFeedbackIssueType] =
     useState<FeedbackIssueType>('wrong_fact')
   const [feedbackComment, setFeedbackComment] = useState('')
+  const [feedbackError, setFeedbackError] = useState<string | null>(null)
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false)
   const [busyApprovalByMsgId, setBusyApprovalByMsgId] = useState<
     Record<string, boolean>
   >({})
+  const [busyResumeByDialogId, setBusyResumeByDialogId] = useState<
+    Record<string, boolean>
+  >({})
+
+  useEffect(() => {
+    if (!focusedDialogId) return
+    const exists = dialogs.some((d) => d.id === focusedDialogId)
+    if (exists) {
+      setStatusFilter('all')
+      setSearchQuery('')
+      setSelectedDialogId(focusedDialogId)
+      setExpandedBasisId(null)
+      setOpenFeedbackMsgId(null)
+      setFeedbackComment('')
+      setFeedbackError(null)
+    }
+    onClearFocusedDialog()
+  }, [dialogs, focusedDialogId, onClearFocusedDialog])
 
   const awaitingCount = useMemo(
     () => dialogs.filter((d) => d.status === 'awaiting_approval').length,
@@ -130,22 +120,25 @@ export function DialogsTab({
       if (statusFilter !== 'all' && d.status !== statusFilter) {
         return false
       }
-      if (caseFilter !== 'all' && d.primaryCaseCode !== caseFilter) {
-        return false
-      }
       if (q) {
         const matchesContact = d.contactName.toLowerCase().includes(q)
+        const matchesMeta = d.contactMeta.toLowerCase().includes(q)
         const matchesPreview = d.preview.toLowerCase().includes(q)
         const matchesMessages = d.messages.some((m) =>
           m.content.toLowerCase().includes(q),
         )
-        if (!matchesContact && !matchesPreview && !matchesMessages) {
+        if (
+          !matchesContact &&
+          !matchesMeta &&
+          !matchesPreview &&
+          !matchesMessages
+        ) {
           return false
         }
       }
       return true
     })
-  }, [dialogs, statusFilter, caseFilter, searchQuery])
+  }, [dialogs, statusFilter, searchQuery])
 
   useEffect(() => {
     if (filteredDialogs.length === 0) {
@@ -167,30 +160,26 @@ export function DialogsTab({
 
   const handleSelectDialog = (dialogId: string) => {
     setSelectedDialogId(dialogId)
-    setExpandedXRayId(null)
+    setExpandedBasisId(null)
     setOpenFeedbackMsgId(null)
     setFeedbackComment('')
+    setFeedbackError(null)
     setFeedbackIssueType('wrong_fact')
   }
 
-  const handleToggleXRay = (messageId: string) => {
-    setExpandedXRayId((prev) => (prev === messageId ? null : messageId))
-  }
-
-  const handleToggleLlmText = (messageId: string) => {
-    setShowLlmTextByMsgId((prev) => ({
-      ...prev,
-      [messageId]: !prev[messageId],
-    }))
+  const handleToggleBasis = (messageId: string) => {
+    setExpandedBasisId((prev) => (prev === messageId ? null : messageId))
   }
 
   const handleToggleFeedback = (messageId: string) => {
     setOpenFeedbackMsgId((prev) => {
       if (prev === messageId) {
+        setFeedbackError(null)
         return null
       }
       setFeedbackIssueType('wrong_fact')
       setFeedbackComment('')
+      setFeedbackError(null)
       return messageId
     })
   }
@@ -211,6 +200,18 @@ export function DialogsTab({
     }
   }
 
+  const handleResumeClick = async (dialogId: string) => {
+    if (busyResumeByDialogId[dialogId]) {
+      return
+    }
+    setBusyResumeByDialogId((prev) => ({ ...prev, [dialogId]: true }))
+    try {
+      await onResumeAi(dialogId)
+    } finally {
+      setBusyResumeByDialogId((prev) => ({ ...prev, [dialogId]: false }))
+    }
+  }
+
   const handleFeedbackSubmit = async (
     e: FormEvent<HTMLFormElement>,
     dialogId: string,
@@ -220,17 +221,27 @@ export function DialogsTab({
     if (feedbackSubmitting) {
       return
     }
+    const clean = feedbackComment.trim()
+    if (!clean) {
+      setFeedbackError('Опишите коротко, что пошло не так.')
+      return
+    }
     setFeedbackSubmitting(true)
+    setFeedbackError(null)
     try {
       await onSubmitFeedback({
         dialogId,
         messageId,
         issueType: feedbackIssueType,
-        comment: feedbackComment.trim(),
+        comment: clean,
       })
       setOpenFeedbackMsgId(null)
       setFeedbackComment('')
       setFeedbackIssueType('wrong_fact')
+    } catch (err) {
+      setFeedbackError(
+        err instanceof Error ? err.message : 'Не удалось отправить замечание.',
+      )
     } finally {
       setFeedbackSubmitting(false)
     }
@@ -238,21 +249,25 @@ export function DialogsTab({
 
   const statusPills: { id: StatusFilter; label: string }[] = [
     { id: 'all', label: 'Все' },
-    { id: 'resolved', label: 'Решён' },
-    { id: 'escalated', label: 'Эскалация' },
     {
       id: 'awaiting_approval',
       label:
         awaitingCount > 0
-          ? `Ждёт одобрения (${awaitingCount})`
-          : 'Ждёт одобрения',
+          ? `Ждут решения (${awaitingCount})`
+          : 'Ждут решения',
     },
+    { id: 'escalated', label: 'Передано менеджеру' },
+    { id: 'resolved', label: 'Решено ИИ' },
   ]
 
   return (
-    <section className="cab-dialogs-section" aria-label="Диалоги и разбор">
+    <section className="cab-dialogs-section" aria-label="Диалоги">
       <div className="cab-dialogs-bar">
-        <div className="cab-filter-pills" role="group" aria-label="Фильтр статуса">
+        <div
+          className="cab-filter-pills"
+          role="group"
+          aria-label="Фильтр по статусу"
+        >
           {statusPills.map((pill) => (
             <button
               key={pill.id}
@@ -265,40 +280,14 @@ export function DialogsTab({
           ))}
         </div>
 
-        <div className="cab-dialogs-controls">
-          <select
-            className="cab-select"
-            value={caseFilter}
-            onChange={(e) => onCaseFilterChange(e.target.value)}
-            aria-label="Фильтр по кейсу"
-          >
-            <option value="all">Все кейсы</option>
-            {cases.map((c) => (
-              <option key={c.id} value={c.code}>
-                {c.code} · {c.title}
-              </option>
-            ))}
-          </select>
-
-          {caseFilter !== 'all' && (
-            <button
-              type="button"
-              className="cab-active-filter-chip"
-              onClick={() => onCaseFilterChange('all')}
-            >
-              Кейс: {caseFilter} ×
-            </button>
-          )}
-
-          <input
-            type="search"
-            className="cab-search"
-            placeholder="Поиск по контакту или тексту..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Поиск по диалогам"
-          />
-        </div>
+        <input
+          type="search"
+          className="cab-search"
+          placeholder="Поиск по клиенту или тексту..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          aria-label="Поиск по диалогам"
+        />
       </div>
 
       <div className="cab-split">
@@ -321,13 +310,10 @@ export function DialogsTab({
                   </div>
                   <div className="cab-dialog-preview">{d.preview}</div>
                   <div className="cab-dialog-item-meta">
-                    <span className="cab-badge cab-badge--muted mono">
-                      {d.channel}
-                    </span>
-                    <span className="cab-badge cab-badge--muted mono">
-                      {d.primaryCaseCode}
-                    </span>
-                    <span className={`cab-badge ${STATUS_BADGE_CLASSES[d.status]}`}>
+                    <span className="cab-dialog-channel">{d.channel}</span>
+                    <span
+                      className={`cab-badge ${STATUS_BADGE_CLASSES[d.status]}`}
+                    >
                       {STATUS_LABELS[d.status]}
                     </span>
                   </div>
@@ -340,7 +326,7 @@ export function DialogsTab({
         <div className="cab-thread">
           {!selectedDialog ? (
             <div className="cab-thread-empty">
-              Нет диалогов по выбранному фильтру
+              Выберите диалог или измените фильтр
             </div>
           ) : (
             <>
@@ -351,47 +337,49 @@ export function DialogsTab({
                       {selectedDialog.contactName}
                     </div>
                     <div className="cab-thread-meta">
-                      {selectedDialog.contactMeta} · {selectedDialog.channel}
+                      {selectedDialog.contactMeta
+                        ? `${selectedDialog.contactMeta} · ${selectedDialog.channel}`
+                        : selectedDialog.channel}
                     </div>
                   </div>
-                  <div className="cab-thread-badges">
-                    <span className="cab-badge cab-badge--muted mono">
-                      {selectedDialog.primaryCaseCode} ·{' '}
-                      {selectedDialog.primaryCaseTitle}
-                    </span>
+                  <div className="cab-thread-actions">
                     <span
                       className={`cab-badge ${STATUS_BADGE_CLASSES[selectedDialog.status]}`}
                     >
                       {STATUS_LABELS[selectedDialog.status]}
                     </span>
+                    {selectedDialog.status === 'escalated' && canControl && (
+                      <button
+                        type="button"
+                        className="cab-btn-ghost cab-btn-sm"
+                        disabled={Boolean(
+                          busyResumeByDialogId[selectedDialog.id],
+                        )}
+                        onClick={() => void handleResumeClick(selectedDialog.id)}
+                      >
+                        {busyResumeByDialogId[selectedDialog.id]
+                          ? 'Возвращаем...'
+                          : 'Вернуть агенту'}
+                      </button>
+                    )}
                   </div>
                 </div>
                 {selectedDialog.summary && (
                   <div className="cab-thread-summary">
-                    Сводка: {selectedDialog.summary}
+                    {selectedDialog.summary}
                   </div>
                 )}
               </div>
 
               <div className="cab-messages" data-lenis-prevent>
-                {selectedDialog.messages.map((msg, msgIndex) => {
+                {selectedDialog.messages.map((msg) => {
                   const isBusy = Boolean(busyApprovalByMsgId[msg.id])
-                  const isXRayOpen = expandedXRayId === msg.id
-                  const isLlmOpen = Boolean(showLlmTextByMsgId[msg.id])
+                  const isBasisOpen = expandedBasisId === msg.id
                   const isFeedbackOpen = openFeedbackMsgId === msg.id
                   const msgFeedbacks = feedbackItems.filter(
                     (f) =>
                       f.messageId === msg.id && f.dialogId === selectedDialog.id,
                   )
-                  const precedingClientMsg = findPrecedingClientMessage(
-                    selectedDialog.messages,
-                    msgIndex,
-                  )
-                  const llmInputText =
-                    precedingClientMsg?.redactedContent ??
-                    precedingClientMsg?.content ??
-                    msg.redactedContent ??
-                    msg.content
 
                   return (
                     <div
@@ -408,179 +396,160 @@ export function DialogsTab({
                       <div className="cab-msg-body">{msg.content}</div>
 
                       {msg.approvalState === 'pending' && (
-                        <div className="cab-hitl-bar">
-                          <span className="cab-hitl-label">
-                            Требуется подтверждение менеджера (HITL)
+                        <div className="cab-decision-bar">
+                          <span className="cab-decision-label">
+                            Агент подготовил ответ и ждёт подтверждения
                           </span>
-                          <div className="cab-hitl-actions">
-                            <button
-                              type="button"
-                              className="cab-btn-primary cab-btn-sm"
-                              disabled={isBusy}
-                              onClick={() =>
-                                void handleApprovalClick(
-                                  selectedDialog.id,
-                                  msg.id,
-                                  'approved',
-                                )
-                              }
-                            >
-                              Одобрить и отправить
-                            </button>
-                            <button
-                              type="button"
-                              className="cab-btn-ghost cab-btn-sm"
-                              disabled={isBusy}
-                              onClick={() =>
-                                void handleApprovalClick(
-                                  selectedDialog.id,
-                                  msg.id,
-                                  'taken_over',
-                                )
-                              }
-                            >
-                              Перехватить
-                            </button>
-                          </div>
+                          {canControl ? (
+                            <div className="cab-decision-actions">
+                              <button
+                                type="button"
+                                className="cab-btn-primary cab-btn-sm"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleApprovalClick(
+                                    selectedDialog.id,
+                                    msg.id,
+                                    'approved',
+                                  )
+                                }
+                              >
+                                Одобрить и отправить
+                              </button>
+                              <button
+                                type="button"
+                                className="cab-btn-ghost cab-btn-sm"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleApprovalClick(
+                                    selectedDialog.id,
+                                    msg.id,
+                                    'taken_over',
+                                  )
+                                }
+                              >
+                                Перехватить диалог
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="cab-decision-readonly">
+                              Подтверждение доступно администратору или оператору
+                            </span>
+                          )}
                         </div>
                       )}
 
                       {msg.approvalState === 'approved' && (
-                        <div className="cab-hitl-resolved mono">
-                          ✓ Одобрено и отправлено клиенту
+                        <div className="cab-decision-resolved">
+                          ✓ Ответ одобрен и отправлен клиенту
                         </div>
                       )}
 
                       {msg.approvalState === 'taken_over' && (
-                        <div className="cab-hitl-resolved mono">
-                          → Диалог перехвачен оператором
+                        <div className="cab-decision-resolved">
+                          → Диалог перехвачен менеджером
                         </div>
                       )}
 
-                      {msg.role === 'agent' && msg.trace && (
+                      {msg.role === 'agent' && (
                         <>
                           <div className="cab-msg-footer">
-                            <span className="cab-trace-line mono">
-                              {msg.trace.caseCode} · {msg.trace.latencySec}s ·{' '}
-                              {msg.trace.piiMaskedCount > 0
-                                ? `PII скрыто (${msg.trace.piiMaskedCount})`
-                                : 'PII не обнаружено'}
-                            </span>
+                            {msg.trace && (
+                              <button
+                                type="button"
+                                className="cab-msg-link"
+                                onClick={() => handleToggleBasis(msg.id)}
+                              >
+                                {isBasisOpen
+                                  ? 'Скрыть основание'
+                                  : 'Основание ответа'}
+                              </button>
+                            )}
                             <button
                               type="button"
-                              className="cab-trace-toggle"
-                              onClick={() => handleToggleXRay(msg.id)}
-                            >
-                              {isXRayOpen ? 'Скрыть разбор' : 'Подробнее'}
-                            </button>
-                            <button
-                              type="button"
-                              className="cab-feedback-trigger"
+                              className="cab-msg-link"
                               onClick={() => handleToggleFeedback(msg.id)}
                             >
-                              Отметить ошибку
+                              {isFeedbackOpen
+                                ? 'Отмена'
+                                : 'Сообщить об ошибке'}
                             </button>
                           </div>
 
-                          {isXRayOpen && (
-                            <div className="cab-xray">
-                              <div className="cab-xray-head">
-                                <span>
-                                  {msg.trace.caseCode} · {msg.trace.caseTitle}{' '}
-                                  — {msg.trace.appliedRule}
-                                </span>
-                                <span className="mono">
-                                  {msg.trace.modelTierLabel}
+                          {isBasisOpen && msg.trace && (
+                            <div className="cab-basis">
+                              <div className="cab-basis-row">
+                                <span className="cab-basis-key">Сценарий</span>
+                                <span className="cab-basis-val">
+                                  {msg.trace.caseTitle} —{' '}
+                                  {msg.trace.appliedRule}
                                 </span>
                               </div>
 
-                              <div className="cab-xray-grid">
-                                <div className="cab-xray-block">
-                                  <div className="cab-xray-label">
-                                    Источники и инструменты
-                                  </div>
-                                  <ul className="cab-xray-list">
-                                    {msg.trace.ragSources.length === 0 &&
-                                    msg.trace.toolCalls.length === 0 ? (
-                                      <li>Только регламент сборки</li>
-                                    ) : (
-                                      <>
-                                        {msg.trace.ragSources.map((src, idx) => (
-                                          <li key={`rag-${idx}`}>{src}</li>
-                                        ))}
-                                        {msg.trace.toolCalls.map((t, idx) => (
-                                          <li
-                                            key={`tool-${idx}`}
-                                            className="mono"
-                                          >
-                                            {`${t.system}: ${t.action} [${t.accessMode}] → ${t.result}`}
-                                          </li>
-                                        ))}
-                                      </>
-                                    )}
-                                  </ul>
-                                </div>
-
-                                <div className="cab-xray-block">
-                                  <div className="cab-xray-label">
-                                    Проверки ограничений (Guardrails)
-                                  </div>
-                                  {msg.trace.guardrails.map((g, idx) => (
-                                    <div key={idx} className="cab-guardrail-row">
-                                      <span
-                                        className={`cab-badge ${
-                                          g.status === 'ok'
-                                            ? 'cab-badge--ok'
-                                            : 'cab-badge--warn'
-                                        }`}
-                                      >
-                                        {g.status === 'ok' ? 'OK' : 'Блок'}
-                                      </span>
-                                      <span className="cab-guardrail-rule">
-                                        {g.rule}
-                                      </span>
-                                      <span className="cab-guardrail-detail">
-                                        {g.detail}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-
-                              <button
-                                type="button"
-                                className="cab-xray-llm-toggle"
-                                onClick={() => handleToggleLlmText(msg.id)}
-                              >
-                                {isLlmOpen
-                                  ? 'Скрыть текст LLM'
-                                  : 'Показать текст, ушедший в LLM'}
-                              </button>
-
-                              {isLlmOpen && (
-                                <div className="cab-xray-llm-box">
-                                  <div className="cab-xray-llm-entry">
-                                    <div className="cab-xray-label">
-                                      Вход в LLM (после PII-щита):
-                                    </div>
-                                    <div className="cab-xray-llm-text mono">
-                                      {renderHighlightedPii(llmInputText)}
-                                    </div>
-                                  </div>
-                                  {msg.redactedContent && (
-                                    <div className="cab-xray-llm-entry">
-                                      <div className="cab-xray-label">
-                                        Ответ модели (до обратной подстановки):
-                                      </div>
-                                      <div className="cab-xray-llm-text mono">
-                                        {renderHighlightedPii(
-                                          msg.redactedContent,
-                                        )}
-                                      </div>
-                                    </div>
+                              <div className="cab-basis-row">
+                                <span className="cab-basis-key">
+                                  Источники и системы
+                                </span>
+                                <div className="cab-basis-val">
+                                  {msg.trace.ragSources.length === 0 &&
+                                  msg.trace.toolCalls.length === 0 ? (
+                                    <span>Стандартные правила работы агента</span>
+                                  ) : (
+                                    <ul className="cab-basis-list">
+                                      {msg.trace.ragSources.map((src, idx) => (
+                                        <li key={`rag-${idx}`}>{src}</li>
+                                      ))}
+                                      {msg.trace.toolCalls.map((t, idx) => (
+                                        <li key={`tool-${idx}`}>
+                                          {t.system} — {t.result}
+                                        </li>
+                                      ))}
+                                    </ul>
                                   )}
                                 </div>
+                              </div>
+
+                              {msg.trace.guardrails.length > 0 && (
+                                <div className="cab-basis-row">
+                                  <span className="cab-basis-key">
+                                    Ограничения
+                                  </span>
+                                  <div className="cab-basis-val cab-basis-checks">
+                                    {msg.trace.guardrails.map((g, idx) => (
+                                      <div
+                                        key={idx}
+                                        className="cab-basis-check"
+                                      >
+                                        <span
+                                          className={`cab-badge ${
+                                            g.status === 'ok'
+                                              ? 'cab-badge--outline'
+                                              : 'cab-badge--dark'
+                                          }`}
+                                        >
+                                          {g.status === 'ok'
+                                            ? 'Соблюдено'
+                                            : 'Остановлено'}
+                                        </span>
+                                        <span>
+                                          {g.rule}: {g.detail}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
                               )}
+
+                              <div className="cab-basis-row">
+                                <span className="cab-basis-key">
+                                  Персональные данные
+                                </span>
+                                <span className="cab-basis-val">
+                                  {msg.trace.piiMaskedCount > 0
+                                    ? `Перед обработкой скрыто персональных данных: ${msg.trace.piiMaskedCount}`
+                                    : 'Персональные данные в сообщении не обнаружены'}
+                                </span>
+                              </div>
                             </div>
                           )}
 
@@ -603,7 +572,7 @@ export function DialogsTab({
                                     e.target.value as FeedbackIssueType,
                                   )
                                 }
-                                aria-label="Тип замечания"
+                                aria-label="Причина замечания"
                               >
                                 {ISSUE_TYPE_OPTIONS.map((opt) => (
                                   <option key={opt.value} value={opt.value}>
@@ -616,24 +585,33 @@ export function DialogsTab({
                                 className="cab-input"
                                 placeholder="Короткий комментарий..."
                                 value={feedbackComment}
-                                onChange={(e) =>
+                                onChange={(e) => {
                                   setFeedbackComment(e.target.value)
-                                }
-                                aria-label="Комментарий к ошибке"
+                                  if (feedbackError) setFeedbackError(null)
+                                }}
+                                aria-label="Комментарий"
                               />
+                              {feedbackError && (
+                                <p className="cab-alert" role="alert">
+                                  {feedbackError}
+                                </p>
+                              )}
                               <div className="cab-feedback-row">
                                 <button
                                   type="submit"
                                   className="cab-btn-primary cab-btn-sm"
                                   disabled={feedbackSubmitting}
                                 >
-                                  Сохранить
+                                  Отправить
                                 </button>
                                 <button
                                   type="button"
                                   className="cab-btn-ghost cab-btn-sm"
                                   disabled={feedbackSubmitting}
-                                  onClick={() => setOpenFeedbackMsgId(null)}
+                                  onClick={() => {
+                                    setOpenFeedbackMsgId(null)
+                                    setFeedbackError(null)
+                                  }}
                                 >
                                   Отмена
                                 </button>
@@ -653,9 +631,6 @@ export function DialogsTab({
                                       {fb.comment}
                                     </span>
                                   )}
-                                  <span className="cab-feedback-time mono">
-                                    {fb.createdAt}
-                                  </span>
                                 </div>
                               ))}
                             </div>

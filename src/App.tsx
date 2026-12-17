@@ -22,6 +22,7 @@ const PortalLoginPage = lazy(() =>
   import('./pages/PortalLoginPage').then((m) => ({ default: m.PortalLoginPage })),
 )
 const PortalPage = lazy(() => import('./pages/PortalPage').then((m) => ({ default: m.PortalPage })))
+const OpsPage = lazy(() => import('./pages/OpsPage').then((m) => ({ default: m.OpsPage })))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
 
 function AgentPresetRedirect() {
@@ -114,6 +115,16 @@ function AnimatedRoutes() {
             }
           />
           <Route path="/portal/*" element={<Navigate to="/portal" replace />} />
+          <Route
+            path="/ops"
+            element={
+              <ProtectedRoute>
+                <PageTransition title="Suntra Ops — Управление сборками">
+                  <OpsPage />
+                </PageTransition>
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="*"
             element={

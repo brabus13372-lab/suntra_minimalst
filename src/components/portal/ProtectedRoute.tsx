@@ -28,7 +28,11 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   }, [])
 
   if (loading) {
-    return <div className="cab-loading mono">Проверка доступа...</div>
+    return (
+      <div className="cab-fullscreen-loading">
+        <span className="mono">Проверка доступа...</span>
+      </div>
+    )
   }
 
   if (!session?.authenticated) {

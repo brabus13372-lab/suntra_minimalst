@@ -2,3 +2,10 @@ node_modules
 dist
 .DS_Store
 *.local
+.local-pgdata/
+backend/.venv/
+backend/.env
+backend/**/__pycache__/
+.pytest_cache/
+*.pyc
+*.egg-info/

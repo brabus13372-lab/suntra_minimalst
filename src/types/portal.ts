@@ -1,5 +1,5 @@
 export type PortalProfileId = 'sales-b2b' | 'support-ru'
-export type PortalTabId = 'agent' | 'dialogs' | 'cases'
+export type PortalTabId = 'overview' | 'dialogs'
 export type AgentRuntimeStatus = 'active' | 'paused'
 export type KpiPeriod = '7d' | '30d'
 export type DialogStatus = 'resolved' | 'escalated' | 'awaiting_approval'
@@ -12,15 +12,24 @@ export type FeedbackIssueType =
   | 'other'
 export type ApprovalResolution = 'approved' | 'taken_over'
 
+export type PortalUserRole =
+  | 'client_owner'
+  | 'client_operator'
+  | 'client_viewer'
+  | 'suntra_admin'
+
 export type PortalSession = {
   authenticated: boolean
   email: string
   userName: string
   roleLabel: string
+  role?: PortalUserRole
+  organizationId?: string
   organizationName: string
   contractNumber: string
   activeProfileId: PortalProfileId
   isDemo: boolean
+  apiMode?: 'api' | 'mock'
 }
 
 export type PortalPrivacyStatus = {
@@ -156,4 +165,64 @@ export type PortalDataBundle = {
   overview: PortalAgentOverview
   dialogs: PortalDialog[]
   cases: PortalCase[]
+}
+
+export type PortalAuditLogItem = {
+  id: string
+  actorType: string
+  actorId: string
+  action: string
+  targetId: string | null
+  ipAddress: string | null
+  createdAt: string
+  metadata: Record<string, unknown>
+}
+
+export type OpsOrganizationSummary = {
+  id: string
+  slug: string
+  name: string
+  inn: string
+  contractNumber: string
+  contractStatus: string
+  contourType: string
+  monthlyTokenLimit: number
+  logRetentionDays: number
+  agentName: string | null
+  agentVersion: string | null
+  agentStatus: string | null
+  usersCount: number
+  casesCount: number
+  dialogsCount: number
+}
+
+export type OpsCreateOrgPayload = {
+  name: string
+  inn: string
+  contractNumber: string
+  contourType: 'cloud-ru-152' | 'cloud-ru-strict' | 'dedicated-vpc' | 'on-premise'
+  logRetentionDays: 30 | 90 | 365
+  agentName: string
+}
+
+export type OpsImportConfigPayload = {
+  agentName?: string
+  version?: string
+  changelog?: string
+  config: Record<string, unknown>
+}
+
+export type OpsInvitePayload = {
+  email: string
+  fullName: string
+  role: 'client_owner' | 'client_operator' | 'client_viewer'
+}
+
+export type OpsInviteResponse = {
+  inviteId: string
+  email: string
+  role: string
+  token: string
+  invitePath: string
+  expiresAt: string
 }

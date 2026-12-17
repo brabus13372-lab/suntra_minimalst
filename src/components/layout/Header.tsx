@@ -17,6 +17,7 @@ export function Header() {
   const wasMenuOpenRef = useRef(false)
 
   const isHome = location.pathname === '/'
+  const isPortalRoute = location.pathname.startsWith('/portal')
   const inkColor = useTransform(darkProgress, [0, 1], ['#000000', '#ffffff'])
 
   useEffect(() => {
@@ -125,6 +126,10 @@ export function Header() {
   ]
     .filter(Boolean)
     .join(' ')
+
+  if (isPortalRoute) {
+    return null
+  }
 
   return (
     <>
