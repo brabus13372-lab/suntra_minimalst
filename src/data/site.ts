@@ -6,15 +6,15 @@ export type NavItem = {
 
 export const SITE = {
   name: 'Suntra',
-  tagline: 'Автономные ИИ-агенты для корпоративных процессов',
+  tagline: 'ИИ-агенты для корпоративных процессов',
   description:
-    'Проектируем и внедряем ИИ-агентов под корпоративные регламенты: клиентские коммуникации, телефония, документооборот, CRM и управленческая отчётность 24/7.',
+    'Внедряем ИИ-агентов под ваши регламенты и KPI: продажи, поддержка, звонки, CRM, 1С и ЭДО 24/7.',
   contacts: {
     telegramHandle: '@suntra_ai',
     telegramUrl: 'https://t.me/suntra_ai',
     email: 'hello@suntra.ai',
     phone: (import.meta.env.VITE_CONTACT_PHONE as string | undefined)?.trim() || '',
-    location: 'Российская Федерация · Внедрение в облачном и локальном контуре',
+    location: 'РФ · Облако (152-ФЗ) и on-premise',
   },
   legal: {
     company: 'Suntra AI',

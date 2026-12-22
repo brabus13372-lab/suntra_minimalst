@@ -222,7 +222,7 @@ export function LeadForm({
       }
       window.open(telegramUrl, '_blank', 'noopener,noreferrer')
       setTelegramHandoff({
-        message: 'Бриф сформирован для передачи через Telegram. Если приложение не открылось, воспользуйтесь кнопками ниже.',
+        message: 'Бриф готов к отправке в Telegram. Если окно не открылось, используйте кнопки ниже.',
         payload,
         telegramUrl,
       })
@@ -260,10 +260,10 @@ export function LeadForm({
       <div className="process-done-box" role="status">
         <p className="process-done">{telegramHandoff.message}</p>
         <p className="process-done-meta">
-          Текст запроса подготовлен для отправки в Telegram
+          Текст уже собран для Telegram
           {telegramHandoff.payload.file
-            ? ` (файл «${telegramHandoff.payload.file.name}» необходимо прикрепить в диалоге вручную).`
-            : ' — подтвердите отправку в открывшемся окне либо воспользуйтесь корпоративной почтой.'}
+            ? ` (файл «${telegramHandoff.payload.file.name}» прикрепите в чате вручную).`
+            : ' — подтвердите отправку в чате или отправьте по почте.'}
         </p>
         <div className="process-done-actions">
           <a
@@ -309,7 +309,7 @@ export function LeadForm({
       <div className="process-done-box" role="status">
         <p className="process-done">{sentMessage}</p>
         <p className="process-done-meta">
-          Для оперативного согласования можно также направить сообщение в Telegram ({SITE.contacts.telegramHandle}).
+          Для быстрого старта можно также написать в Telegram ({SITE.contacts.telegramHandle}).
         </p>
         <div className="process-done-actions">
           <button
@@ -340,15 +340,15 @@ export function LeadForm({
   const resolvedPlaceholder =
     ideaPlaceholder ??
     (selectedAgent
-      ? `Опишите требования к работе направления «${selectedAgent.toLowerCase()}» в вашей компании...`
-      : 'Например: обработка входящих обращений в Telegram и передача квалифицированных сделок в CRM...')
+      ? `Опишите задачу для направления «${selectedAgent.toLowerCase()}»...`
+      : 'Например: входящие в Telegram, квалификация и передача сделок в CRM...')
 
   const computedRows = Math.max(ideaRows, Math.min(8, idea.split('\n').length + 1))
   const effectiveSubmitLabel = IS_REMOTE_LEAD_ENABLED
     ? submitLabel
     : architectureBrief
-      ? 'Направить бриф конфигурации в Telegram'
-      : 'Направить бриф в Telegram'
+      ? 'Отправить бриф сборки в Telegram'
+      : 'Отправить бриф в Telegram'
 
   const combinedTags = constructorDraft
     ? [...constructorDraft.channelLabels.slice(0, 3), ...constructorDraft.apiLabels.slice(0, 3)]
@@ -479,9 +479,9 @@ export function LeadForm({
       {!architectureBrief && !availableDraft && showConstructorBridge && (
         <div className="brief-bridge-bar">
           <div className="brief-bridge-copy">
-            <span className="brief-bridge-eyebrow">Детализация технического задания</span>
+            <span className="brief-bridge-eyebrow">Собрать ТЗ за минуту</span>
             <span className="brief-bridge-text">
-              Сформируйте каналы, интеграции и правила в конструкторе — спецификация прикрепится к запросу автоматически.
+              Отметьте каналы, API и лимиты в конструкторе — бриф прикрепится автоматически.
             </span>
           </div>
           <Link to="/constructor" className="brief-bridge-btn">
@@ -695,13 +695,13 @@ export function LeadForm({
         </button>
 
         <div className="process-trust-foot">
-          <span>NDA до передачи материалов</span>
+          <span>NDA до старта</span>
           <span aria-hidden="true">·</span>
-          <span>Ответ архитектора до 2 часов</span>
+          <span>Ответ до 2 ч</span>
           {!IS_REMOTE_LEAD_ENABLED && (
             <>
               <span aria-hidden="true">·</span>
-              <span>Откроется окно Telegram с текстом запроса</span>
+              <span>Откроется Telegram с брифом</span>
             </>
           )}
         </div>

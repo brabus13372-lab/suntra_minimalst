@@ -577,8 +577,8 @@ export function HomePage() {
                 <span>Suntra берёт рутину на себя.</span>
               </motion.h1>
               <motion.p className="hero-lead" {...reveal(0.1)}>
-                Проектируем и внедряем агентов под ваши процессы: они ведут переписку, звонки, встречи, документы, CRM и
-                отчётность — без расширения штата и потери качества.
+                Внедряем агентов под ваши KPI и регламенты: переписка, звонки, CRM, документы и аналитика — без
+                раздувания ФОТ.
               </motion.p>
               <motion.div className="hero-actions" {...reveal(0.15)}>
                 <motion.button
@@ -604,15 +604,15 @@ export function HomePage() {
               <motion.div className="hero-metrics" aria-label="Ключевые показатели" {...reveal(0.2)}>
                 <div className="hero-metric">
                   <span className="hero-metric-value">24/7</span>
-                  <span className="hero-metric-label">без выходных и очередей</span>
+                  <span className="hero-metric-label">без простоев и очередей</span>
                 </div>
                 <div className="hero-metric">
                   <span className="hero-metric-value">&lt; 5 сек</span>
-                  <span className="hero-metric-label">среднее время ответа</span>
+                  <span className="hero-metric-label">реакция на входящий</span>
                 </div>
                 <div className="hero-metric">
                   <span className="hero-metric-value">100%</span>
-                  <span className="hero-metric-label">под ваши регламенты</span>
+                  <span className="hero-metric-label">строго по регламентам</span>
                 </div>
               </motion.div>
             </div>
@@ -626,10 +626,10 @@ export function HomePage() {
               viewport={{ once: true, amount: 0.25 }}
               transition={{ duration: 0.42, ease }}
             >
-              <p className="portal-eyebrow mono">02 · ИНТЕРАКТИВНЫЙ КОНСТРУКТОР</p>
-              <h2 className="portal-title">Соберите архитектуру своего агента</h2>
+              <p className="portal-eyebrow mono">02 · КОНСТРУКТОР АГЕНТА</p>
+              <h2 className="portal-title">Соберите агента под ваши процессы</h2>
               <p className="portal-sub">
-                Каналы, база знаний, API-коннекторы, guardrails и живой тест-драйв в единой схеме.
+                Каналы, база знаний, API, guardrails и живой тест-драйв в одной схеме.
               </p>
               <div className="portal-cta-wrap">
                 <span className="portal-orbit" aria-hidden="true" />

@@ -24,7 +24,7 @@ export function AuditLabPage() {
             <div className="audit-hero-copy">
               <h1 className="page-title audit-hero-title">Диагностика контура</h1>
               <p className="audit-hero-lead">
-                Оцените готовность процесса к пилоту и проверьте, как защита держит провокации.
+                Проверьте готовность процесса к пилоту и прогоните защиту на стресс-кейсах.
               </p>
             </div>
 

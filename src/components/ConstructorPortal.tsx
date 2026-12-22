@@ -74,10 +74,10 @@ export function ConstructorPortal({
         }
         transition={{ duration: prefersReducedMotion ? 0.12 : 0.34, ease: [0.22, 1, 0.36, 1] }}
       >
-        <p className="portal-eyebrow mono">02 · ИНТЕРАКТИВНЫЙ КОНСТРУКТОР</p>
-        <h2 className="portal-title">Соберите архитектуру своего агента</h2>
+        <p className="portal-eyebrow mono">02 · КОНСТРУКТОР АГЕНТА</p>
+        <h2 className="portal-title">Соберите агента под ваши процессы</h2>
         <p className="portal-sub">
-          Каналы, база знаний, API-коннекторы, guardrails и живой тест-драйв в единой схеме.
+          Каналы, база знаний, API, guardrails и живой тест-драйв в одной схеме.
         </p>
 
         <div className="portal-cta-wrap">

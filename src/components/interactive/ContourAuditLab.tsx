@@ -176,7 +176,7 @@ export function ContourAuditLab({ activeTab, onTabChange }: ContourAuditLabProps
               </div>
 
               <div className="audit-group">
-                <span className="audit-group-label">Размещение (152-ФЗ)</span>
+                <span className="audit-group-label">Контур (152-ФЗ)</span>
                 <div className="audit-segments" role="radiogroup" aria-label="Контур безопасности">
                   {AUDIT_SECURITY_OPTIONS.map((sec) => {
                     const active = input.securityTier === sec.id
@@ -274,7 +274,7 @@ export function ContourAuditLab({ activeTab, onTabChange }: ContourAuditLabProps
               <div className="audit-flow-block">
                 <div className="audit-block-head">
                   <span className="audit-block-label">Маршрут данных</span>
-                  <span className="audit-block-hint">нажмите на узел</span>
+                  <span className="audit-block-hint">клик по узлу</span>
                 </div>
                 <div className="audit-flow" role="group" aria-label="Узлы прохождения данных">
                   {diag.pipelineNodes.map((node) => {
@@ -334,7 +334,7 @@ export function ContourAuditLab({ activeTab, onTabChange }: ContourAuditLabProps
                   aria-controls="audit-risks-panel"
                   onClick={() => setRisksOpen((open) => !open)}
                 >
-                  <span>Риски и меры защиты · {diag.risks.length}</span>
+                  <span>Точки риска и защита · {diag.risks.length}</span>
                   <span className="audit-disclosure-icon" aria-hidden="true">
                     +
                   </span>
@@ -559,7 +559,7 @@ export function ContourAuditLab({ activeTab, onTabChange }: ContourAuditLabProps
                 </div>
 
                 <div className="glab-reply-box">
-                  <span className="glab-pane-label">Ответ агента клиенту</span>
+                  <span className="glab-pane-label">Ответ агента</span>
                   <p className="glab-reply-text">{simulation.agentReply}</p>
                 </div>
 

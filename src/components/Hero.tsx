@@ -1,9 +1,9 @@
 import { motion, type MotionValue } from 'framer-motion'
 
 const METRICS = [
-  { value: '24/7', label: 'без выходных и очередей' },
-  { value: '< 5 сек', label: 'среднее время ответа' },
-  { value: '100%', label: 'под ваши регламенты' },
+  { value: '24/7', label: 'без простоев и очередей' },
+  { value: '< 5 сек', label: 'реакция на входящий' },
+  { value: '100%', label: 'строго по регламентам' },
 ]
 
 export function Hero({
@@ -37,8 +37,8 @@ export function Hero({
           <span>Suntra берёт рутину на себя.</span>
         </h1>
         <p className="hero-lead">
-          Проектируем и внедряем агентов под ваши процессы: они ведут переписку, звонки, встречи, документы, CRM и
-          отчётность — без расширения штата и потери качества.
+          Внедряем агентов под ваши KPI и регламенты: переписка, звонки, CRM, документы и аналитика — без раздувания
+          ФОТ.
         </p>
         <div className="hero-actions">
           <button type="button" className="hero-btn-primary" onClick={onDiscuss}>

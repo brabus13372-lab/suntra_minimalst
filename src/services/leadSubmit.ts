@@ -90,7 +90,7 @@ export async function submitLead(payload: LeadPayload): Promise<LeadSubmitResult
     return {
       ok: false,
       code: 'unconfigured',
-      error: 'Бриф сформирован и готов к отправке через Telegram. Текст запроса уже подставлен в сообщение.',
+      error: 'Бриф собран для Telegram — текст уже подставлен.',
     }
   }
 
@@ -125,7 +125,7 @@ export async function submitLead(payload: LeadPayload): Promise<LeadSubmitResult
     return {
       ok: true,
       mode: 'remote',
-      message: 'Запрос принят. Профильный архитектор свяжется с вами в течение 2 рабочих часов.',
+      message: 'Бриф принят. Архитектор свяжется с вами в течение 2 рабочих часов.',
     }
   } catch {
     return {

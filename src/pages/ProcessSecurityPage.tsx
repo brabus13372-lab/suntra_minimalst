@@ -10,12 +10,10 @@ export function ProcessSecurityPage() {
     <PageShell>
       <section className="page-section">
         <div className="page-container">
-          <p className="page-eyebrow">Методология · Безопасность · SLA</p>
-          <h1 className="page-title">Внедрение за 5–10 дней с полным контролем данных</h1>
+          <p className="page-eyebrow">Процесс · ИБ · SLA</p>
+          <h1 className="page-title">Запуск за 5–10 дней с контролем данных</h1>
           <p className="page-lead">
-            Управляемый инженерный цикл от аудита регламентов до промышленной эксплуатации 24/7. Работаем с заключением
-            NDA, соблюдением требований Федерального закона № 152-ФЗ и возможностью развёртывания в изолированном
-            контуре заказчика.
+            От аудита регламентов до прода 24/7. Работаем по NDA, в контуре 152-ФЗ или on-premise.
           </p>
           <div className="page-actions">
             <button
@@ -23,7 +21,7 @@ export function ProcessSecurityPage() {
               className="btn-dark"
               onClick={() => navigate('/about#contact', { state: { focusForm: true, ts: Date.now() } })}
             >
-              Запустить пилотное внедрение
+              Запустить пилот
               <span className="btn-arrow" aria-hidden="true">
                 →
               </span>
@@ -39,12 +37,11 @@ export function ProcessSecurityPage() {
         <div className="page-container">
           <div className="section-head-row">
             <div>
-              <p className="page-eyebrow">01 · Этапы реализации</p>
-              <h2 className="section-heading">От аудита процессов до промышленной эксплуатации</h2>
+              <p className="page-eyebrow">01 · Этапы запуска</p>
+              <h2 className="section-heading">От аудита до прода за 4 шага</h2>
             </div>
             <p className="section-sub">
-              На каждом этапе фиксируются измеримые критерии приёмки и предоставляются проверяемые технические
-              артефакты.
+              На каждом этапе — понятный результат и чек-лист приёмки.
             </p>
           </div>
 
@@ -59,7 +56,7 @@ export function ProcessSecurityPage() {
                   <h3>{phase.title}</h3>
                   <p>{phase.text}</p>
                 </div>
-                <div className="timeline-deliverable">Результат этапа: {phase.deliverable}</div>
+                <div className="timeline-deliverable">Итог: {phase.deliverable}</div>
               </div>
             ))}
           </div>
@@ -70,12 +67,11 @@ export function ProcessSecurityPage() {
         <div className="page-container">
           <div className="section-head-row">
             <div>
-              <p className="page-eyebrow">02 · Информационная безопасность</p>
-              <h2 className="section-heading">Архитектура, соответствующая требованиям корпоративной ИБ</h2>
+              <p className="page-eyebrow">02 · Безопасность</p>
+              <h2 className="section-heading">Защита на уровне корпоративной ИБ</h2>
             </div>
             <p className="section-sub">
-              Защита конфиденциальной информации, предсказуемость исполнения регламентов и жёсткое разграничение прав
-              заложены в базовый контур каждого решения.
+              Контроль прав, локализация ПДн и аудит-лог заложены в базовый контур.
             </p>
           </div>
 
@@ -95,12 +91,11 @@ export function ProcessSecurityPage() {
         <div className="page-container">
           <div className="section-head-row">
             <div>
-              <p className="page-eyebrow">03 · Интеграционный контур</p>
-              <h2 className="section-heading">Поддерживаемые корпоративные системы и сервисы</h2>
+              <p className="page-eyebrow">03 · Интеграции</p>
+              <h2 className="section-heading">Стек и корпоративные системы</h2>
             </div>
             <p className="section-sub">
-              Интегрируемся с типовыми облачными платформами и разрабатываем выделенные коннекторы к внутренним ERP/CRM
-              через REST, GraphQL и webhooks.
+              Подключаем готовые сервисы и пишем коннекторы к внутренним ERP/CRM через REST, GraphQL и webhooks.
             </p>
           </div>
 
@@ -125,8 +120,8 @@ export function ProcessSecurityPage() {
         <div className="page-container">
           <div className="section-head-row">
             <div>
-              <p className="page-eyebrow">04 · Вопросы и ответы</p>
-              <h2 className="section-heading">Ключевые вопросы по внедрению и эксплуатации</h2>
+              <p className="page-eyebrow">04 · FAQ</p>
+              <h2 className="section-heading">Частые вопросы по запуску</h2>
             </div>
           </div>
 
@@ -138,7 +133,7 @@ export function ProcessSecurityPage() {
               className="btn-dark"
               onClick={() => navigate('/about#contact', { state: { focusForm: true, ts: Date.now() } })}
             >
-              Запросить архитектурную оценку
+              Запросить оценку пилота
               <span className="btn-arrow" aria-hidden="true">
                 →
               </span>

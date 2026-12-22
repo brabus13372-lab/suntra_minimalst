@@ -58,7 +58,7 @@ export function Footer() {
               )}
               <li>
                 <Link to="/about#contact" state={{ focusForm: true }}>
-                  Направить запрос →
+                  Оставить бриф →
                 </Link>
               </li>
             </ul>

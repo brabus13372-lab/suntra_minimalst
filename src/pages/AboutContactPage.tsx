@@ -26,9 +26,9 @@ export type AboutContactLocationState = {
 } | null
 
 const NEXT_STEPS = [
-  { num: '01', text: 'Архитектор изучает направленный бриф и отвечает в течение 2 рабочих часов' },
-  { num: '02', text: 'Подписываем NDA, утверждаем целевые KPI и коммерческое предложение на пилот' },
-  { num: '03', text: 'Разворачиваем и вводим ИИ-агента в опытную эксплуатацию за 5–10 дней' },
+  { num: '01', text: 'Архитектор разбирает бриф и отвечает до 2 рабочих часов' },
+  { num: '02', text: 'Подписываем NDA, фиксируем KPI и бюджет пилота' },
+  { num: '03', text: 'Выводим агента в пилот за 5–10 дней' },
 ] as const
 
 export function AboutContactPage() {
@@ -119,11 +119,10 @@ export function AboutContactPage() {
       {/* 01 · Hero + Verified Trust Metrics */}
       <section className="page-section">
         <div className="page-container">
-          <p className="page-eyebrow">О компании Suntra · B2B-инжиниринг</p>
-          <h1 className="page-title">Инженерный подход к автоматизации бизнес-процессов</h1>
+          <p className="page-eyebrow">О компании · B2B-инжиниринг</p>
+          <h1 className="page-title">Инженерная автоматизация бизнес-процессов</h1>
           <p className="page-lead">
-            Мы проектируем и внедряем ИИ-агентов как надёжные программные узлы корпоративной инфраструктуры — со
-            строгим исполнением регламентов, прозрачным аудит-логированием и подтверждённой окупаемостью.
+            Собираем ИИ-агентов как рабочие узлы вашей инфраструктуры: регламенты, аудит-логи и понятный ROI.
           </p>
 
           <div className="about-metrics-bar" aria-label="Ключевые гарантии Suntra">
@@ -142,18 +141,17 @@ export function AboutContactPage() {
         <div className="page-container">
           <div className="section-head-row">
             <div>
-              <p className="page-eyebrow">Ответственность и гарантии</p>
-              <h2 className="section-heading">Проектная группа и договорная модель</h2>
+              <p className="page-eyebrow">Команда и условия</p>
+              <h2 className="section-heading">Выделенная команда и прозрачный договор</h2>
             </div>
             <p className="section-sub">
-              Работаем в формате выделенного инженерного подразделения: фиксируем целевые показатели до старта работ,
-              заключаем NDA и передаём полный контроль над данными и логикой заказчику.
+              Фиксируем KPI до старта, работаем по NDA и передаём вам весь контур и права.
             </p>
           </div>
 
           <div className="trust-split">
             <div className="trust-panel">
-              <p className="trust-panel-eyebrow mono">Выделенная группа внедрения · 3 роли</p>
+              <p className="trust-panel-eyebrow mono">Команда внедрения · 3 роли</p>
               <div className="trust-pod-list">
                 {ABOUT_TEAM_POD.map((member) => (
                   <div key={member.code} className="trust-pod-row">
@@ -168,7 +166,7 @@ export function AboutContactPage() {
             </div>
 
             <div className="trust-panel">
-              <p className="trust-panel-eyebrow mono">Юридическая и операционная база</p>
+              <p className="trust-panel-eyebrow mono">Договор и операционка</p>
               <dl className="trust-ledger">
                 {ABOUT_TRUST_LEDGER.map((row) => (
                   <div key={row.label} className="trust-ledger-row">
@@ -187,8 +185,8 @@ export function AboutContactPage() {
         <div className="page-container">
           <div className="section-head-row">
             <div>
-              <p className="page-eyebrow">Принципы проектирования</p>
-              <h2 className="section-heading">Стандарты разработки корпоративных решений</h2>
+              <p className="page-eyebrow">Правила работы</p>
+              <h2 className="section-heading">Как мы строим корпоративных агентов</h2>
             </div>
           </div>
 
@@ -209,11 +207,10 @@ export function AboutContactPage() {
         <div className="page-container">
           <div className="contact-grid">
             <div>
-              <p className="page-eyebrow">Деловая связь · Инициация пилота</p>
-              <h2 className="section-heading">Направить запрос на аудит процесса</h2>
+              <p className="page-eyebrow">Контакты · Старт пилота</p>
+              <h2 className="section-heading">Обсудить пилот</h2>
               <p className="page-lead">
-                Заполните форму справа или свяжитесь с нами по корпоративным каналам — профильный архитектор ответит в
-                течение 2 рабочих часов, проведёт разбор задачи и подготовит план пилотного внедрения.
+                Оставьте бриф справа или напишите в Telegram — архитектор ответит до 2 часов и соберёт план пилота.
               </p>
 
               <ol className="contact-next-steps" aria-label="Что происходит после отправки заявки">
@@ -258,14 +255,14 @@ export function AboutContactPage() {
             <div className="contact-form-panel">
               <div className="contact-form-head">
                 <p className="plaque-eyebrow" style={{ marginBottom: '0.35rem' }}>
-                  {architectureBrief ? 'Конфигурация из конструктора прикреплена' : 'Запрос на пилотное внедрение'}
+                  {architectureBrief ? 'Сборка из конструктора прикреплена' : 'Заявка на пилот'}
                 </p>
-                <h3>{architectureBrief ? 'Параметры запуска ИИ-агента' : 'Технический бриф задачи'}</h3>
+                <h3>{architectureBrief ? 'Параметры запуска' : 'Короткий бриф'}</h3>
               </div>
 
               <LeadForm
                 source={architectureBrief ? 'constructor_to_about_brief' : 'about_contact_brief'}
-                submitLabel="Направить бриф на оценку"
+                submitLabel="Отправить бриф"
                 selectedAgent={selectedAgent}
                 onClearAgent={() => setSelectedAgent(null)}
                 showAgentSelect
@@ -281,15 +278,15 @@ export function AboutContactPage() {
                 ideaRows={3}
                 ideaLabel={
                   architectureBrief
-                    ? 'Дополнительные комментарии к запуску (необязательно)'
-                    : 'Описание бизнес-процесса и целевых систем'
+                    ? 'Комментарий к запуску (опционально)'
+                    : 'Задача и ваш стек'
                 }
                 ideaPlaceholder={
                   architectureBrief
-                    ? 'Планируемые сроки, объём обращений или особенности интеграционного контура...'
-                    : 'Укажите каналы коммуникации, используемую CRM/1С и задачи для автоматизации...'
+                    ? 'Сроки, объём обращений или особенности контура...'
+                    : 'Каналы, CRM/1С и что нужно автоматизировать...'
                 }
-                doneResetLabel="Направить ещё один запрос"
+                doneResetLabel="Отправить ещё запрос"
               />
             </div>
           </div>

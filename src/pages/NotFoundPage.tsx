@@ -14,8 +14,7 @@ export function NotFoundPage() {
           <p className="page-eyebrow">Ошибка 404</p>
           <h1 className="page-title">Страница не найдена</h1>
           <p className="page-lead">
-            Запрошенный адрес не существует или был перемещён. Вернитесь на главную страницу либо перейдите в
-            интерактивный конструктор архитектуры Suntra.
+            Такой страницы нет. Вернитесь на главную или откройте конструктор агента.
           </p>
           <div className="page-actions">
             <Link to="/" className="btn-dark">
