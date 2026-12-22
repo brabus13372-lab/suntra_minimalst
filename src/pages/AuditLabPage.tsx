@@ -1,50 +1,62 @@
-import { Link, useNavigate } from 'react-router-dom'
-import { ContourAuditLab } from '../components/interactive/ContourAuditLab'
+import { useSearchParams } from 'react-router-dom'
+import { ContourAuditLab, type AuditTabId } from '../components/interactive/ContourAuditLab'
 import { PageShell } from '../components/layout/PageShell'
 
 export function AuditLabPage() {
-  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab: AuditTabId = searchParams.get('tab') === 'stress' ? 'stress-test' : 'diagnostics'
+
+  const handleTabChange = (nextTab: AuditTabId) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextTab === 'stress-test') {
+      next.set('tab', 'stress')
+    } else {
+      next.delete('tab')
+    }
+    setSearchParams(next, { replace: true })
+  }
 
   return (
     <PageShell>
-      <section className="page-section">
+      <section className="page-section audit-hero">
         <div className="page-container">
-          <p className="page-eyebrow">Инженерный разбор · Архитектура и контроль</p>
-          <h1 className="page-title">Диагностика контура и лаборатория контроля</h1>
-          <p className="page-lead">
-            Оцените готовность вашего процесса к пилотному запуску, получите схему прохождения данных с учётом 152-ФЗ
-            и проверьте поведение защитного слоя на критических сценариях до старта разработки.
-          </p>
-        </div>
-      </section>
-
-      <ContourAuditLab />
-
-      <section className="page-section page-section--compact">
-        <div className="page-container">
-          <div className="section-head-row" style={{ marginBottom: 0 }}>
-            <div>
-              <p className="page-eyebrow">Следующий шаг</p>
-              <h2 className="section-heading">Готовы зафиксировать архитектуру и регламент пилота?</h2>
+          <div className="audit-hero-row">
+            <div className="audit-hero-copy">
+              <h1 className="page-title audit-hero-title">Диагностика контура</h1>
+              <p className="audit-hero-lead">
+                Оцените готовность процесса к пилоту и проверьте, как защита держит провокации.
+              </p>
             </div>
-            <div className="page-actions" style={{ marginTop: 0 }}>
+
+            <div className="audit-tabs" role="tablist" aria-label="Режим диагностики">
               <button
+                id="audit-tab-diagnostics"
                 type="button"
-                className="btn-dark"
-                onClick={() => navigate('/about#contact', { state: { focusForm: true, ts: Date.now() } })}
+                role="tab"
+                aria-selected={activeTab === 'diagnostics'}
+                aria-controls="audit-panel-diagnostics"
+                className={activeTab === 'diagnostics' ? 'audit-tab is-active' : 'audit-tab'}
+                onClick={() => handleTabChange('diagnostics')}
               >
-                Запросить технический аудит
-                <span className="btn-arrow" aria-hidden="true">
-                  →
-                </span>
+                Диагностика
               </button>
-              <Link to="/process" className="btn-ghost-light">
-                Регламент внедрения и ИБ
-              </Link>
+              <button
+                id="audit-tab-stress-test"
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'stress-test'}
+                aria-controls="audit-panel-stress-test"
+                className={activeTab === 'stress-test' ? 'audit-tab is-active' : 'audit-tab'}
+                onClick={() => handleTabChange('stress-test')}
+              >
+                Стресс-тест
+              </button>
             </div>
           </div>
         </div>
       </section>
+
+      <ContourAuditLab activeTab={activeTab} onTabChange={handleTabChange} />
     </PageShell>
   )
 }

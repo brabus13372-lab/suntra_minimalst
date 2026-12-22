@@ -31,6 +31,7 @@ body {
   font-weight: 400;
   background: var(--white);
   color: var(--black);
+  overflow-x: clip;
 }
 
 #root {
@@ -41,6 +42,7 @@ body {
 a {
   color: inherit;
   text-decoration: none;
+  touch-action: manipulation;
 }
 
 button,
@@ -53,6 +55,7 @@ select {
 
 button {
   font-weight: 600;
+  touch-action: manipulation;
 }
 
 ::selection {
@@ -126,18 +129,31 @@ button {
   transition: transform 0.22s var(--ease-out-expo);
 }
 
+@media (max-width: 760px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  .sandbox-dot.running {
+  .sandbox-dot.running,
+  .rt-live-dot.is-busy,
+  .rt-thinking span {
     animation: none;
   }
 
   .btn-arrow,
   .card-plus,
   .faq-plus,
+  .audit-disclosure-icon,
+  .glab-layer-plus,
+  .portal-orbit,
   .section-rail-label,
   .section-rail-bar,
   .header-burger span {

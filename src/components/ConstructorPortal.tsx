@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react'
-import { motion, useReducedMotion, type MotionValue } from 'framer-motion'
+import { motion, useMotionValue, useReducedMotion, useSpring, type MotionValue } from 'framer-motion'
 
 export function ConstructorPortal({
   opacity,
@@ -20,8 +20,10 @@ export function ConstructorPortal({
 }) {
   const prefersReducedMotion = useReducedMotion()
   const btnRef = useRef<HTMLButtonElement>(null)
-  const [offset, setOffset] = useState({ x: 0, y: 0 })
-  const [glow, setGlow] = useState({ x: 50, y: 50 })
+  const rawX = useMotionValue(0)
+  const rawY = useMotionValue(0)
+  const springX = useSpring(rawX, { stiffness: 260, damping: 20, mass: 0.45 })
+  const springY = useSpring(rawY, { stiffness: 260, damping: 20, mass: 0.45 })
   const [hovered, setHovered] = useState(false)
 
   const handlePointerEnter = () => {
@@ -32,22 +34,26 @@ export function ConstructorPortal({
 
   const handlePointerLeave = () => {
     setHovered(false)
-    setOffset({ x: 0, y: 0 })
-    setGlow({ x: 50, y: 50 })
+    rawX.set(0)
+    rawY.set(0)
+    if (btnRef.current) {
+      btnRef.current.style.setProperty('--gx', '50%')
+      btnRef.current.style.setProperty('--gy', '50%')
+    }
     onHoverChange(false)
   }
 
   const handlePointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     if (isDiving || prefersReducedMotion || event.pointerType === 'touch') return
-    const rect = btnRef.current?.getBoundingClientRect()
-    if (!rect) return
+    const btn = btnRef.current
+    if (!btn) return
+    const rect = btn.getBoundingClientRect()
     const relX = (event.clientX - rect.left) / rect.width
     const relY = (event.clientY - rect.top) / rect.height
-    setGlow({ x: Math.round(relX * 100), y: Math.round(relY * 100) })
-    setOffset({
-      x: (relX - 0.5) * 14,
-      y: (relY - 0.5) * 10,
-    })
+    btn.style.setProperty('--gx', `${Math.round(relX * 100)}%`)
+    btn.style.setProperty('--gy', `${Math.round(relY * 100)}%`)
+    rawX.set((relX - 0.5) * 14)
+    rawY.set((relY - 0.5) * 10)
   }
 
   return (
@@ -80,14 +86,8 @@ export function ConstructorPortal({
             ref={btnRef}
             type="button"
             className={hovered ? 'portal-btn is-hovered' : 'portal-btn'}
-            style={
-              {
-                '--gx': `${glow.x}%`,
-                '--gy': `${glow.y}%`,
-              } as React.CSSProperties
-            }
-            animate={prefersReducedMotion ? undefined : { x: offset.x, y: offset.y }}
-            transition={{ type: 'spring', stiffness: 260, damping: 20, mass: 0.45 }}
+            style={prefersReducedMotion ? undefined : { x: springX, y: springY }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
             onPointerEnter={handlePointerEnter}
             onPointerLeave={handlePointerLeave}
             onPointerMove={handlePointerMove}

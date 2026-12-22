@@ -37,8 +37,10 @@ export function Header() {
     }
 
     wasMenuOpenRef.current = true
-    const previousOverflow = document.body.style.overflow
+    const prevBodyOverflow = document.body.style.overflow
+    const prevHtmlOverflow = document.documentElement.style.overflow
     document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
 
     const getFocusableElements = () => {
       const container = menuRef.current
@@ -90,7 +92,8 @@ export function Header() {
 
     window.addEventListener('keydown', onKeyDown)
     return () => {
-      document.body.style.overflow = previousOverflow
+      document.body.style.overflow = prevBodyOverflow
+      document.documentElement.style.overflow = prevHtmlOverflow
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [menuOpen, setMenuOpen])
@@ -123,6 +126,7 @@ export function Header() {
     'site-header',
     isHome ? 'site-header--home' : 'site-header--page',
     isHome ? (isDark ? 'site-header--dark' : 'site-header--light') : '',
+    menuOpen ? 'site-header--menu-open' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -142,16 +146,10 @@ export function Header() {
           className="site-header-bar"
           style={
             menuOpen
-              ? {
-                  color: '#ffffff',
-                  backgroundColor: 'transparent',
-                  borderBottomColor: 'transparent',
-                  backdropFilter: 'none',
-                  WebkitBackdropFilter: 'none',
-                }
+              ? undefined
               : isHome
                 ? { color: inkColor }
-                : { color: '#000000' }
+                : undefined
           }
         >
           <Link to="/" className="header-logo-link" onClick={handleLogoClick} aria-label="Suntra — на главную">
@@ -213,48 +211,75 @@ export function Header() {
             aria-label="Меню навигации"
             tabIndex={-1}
             className="mobile-menu noise-surface"
-            initial={{ opacity: 0, y: -12 }}
+            initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
             <nav className="mobile-menu-nav" aria-label="Мобильное меню">
-              <Link
-                to="/"
-                className="mobile-menu-link"
-                onClick={(event) => {
-                  setMenuOpen(false)
-                  if (isHome) {
-                    event.preventDefault()
-                    goToHomeScreen(0)
-                  }
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: 0.03, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <Link
+                  to="/"
+                  className="mobile-menu-link"
+                  onClick={(event) => {
+                    setMenuOpen(false)
+                    if (isHome) {
+                      event.preventDefault()
+                      goToHomeScreen(0)
+                    }
+                  }}
+                >
+                  <span>Главная</span>
+                  <span className="mobile-menu-index">00</span>
+                </Link>
+              </motion.div>
+              {NAV_ITEMS.map((item, idx) => (
+                <motion.div
+                  key={item.to}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.22, delay: 0.05 + idx * 0.035, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <Link
+                    to={item.to}
+                    className="mobile-menu-link"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <span>{item.label}</span>
+                    <span className="mobile-menu-index">{item.index}</span>
+                  </Link>
+                </motion.div>
+              ))}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.22,
+                  delay: 0.05 + NAV_ITEMS.length * 0.035,
+                  ease: [0.22, 1, 0.36, 1],
                 }}
               >
-                <span>Главная</span>
-                <span className="mobile-menu-index">00</span>
-              </Link>
-              {NAV_ITEMS.map((item) => (
                 <Link
-                  key={item.to}
-                  to={item.to}
+                  to="/portal"
                   className="mobile-menu-link"
                   onClick={() => setMenuOpen(false)}
                 >
-                  <span>{item.label}</span>
-                  <span className="mobile-menu-index">{item.index}</span>
+                  <span>Кабинет</span>
+                  <span className="mobile-menu-index">05</span>
                 </Link>
-              ))}
-              <Link
-                to="/portal"
-                className="mobile-menu-link"
-                onClick={() => setMenuOpen(false)}
-              >
-                <span>Кабинет</span>
-                <span className="mobile-menu-index">05</span>
-              </Link>
+              </motion.div>
             </nav>
 
-            <div className="mobile-menu-footer">
+            <motion.div
+              className="mobile-menu-footer"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            >
               <button type="button" className="mobile-menu-cta" onClick={handleDiscussClick}>
                 Обсудить задачу
                 <span aria-hidden="true">→</span>
@@ -265,7 +290,7 @@ export function Header() {
                 </a>
                 <a href={`mailto:${SITE.contacts.email}`}>{SITE.contacts.email}</a>
               </div>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

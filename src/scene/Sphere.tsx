@@ -400,10 +400,10 @@ function Network({
     const fade = smoothstep(Math.max(0, (progress - 0.42) / 0.58))
     const mobile = mobileRef.current
 
-    const homeX = mobile ? 0.42 : 1.48
-    const homeY = mobile ? 1.05 : 0.28
-    const homeZ = mobile ? -0.2 : 0.15
-    const homeScale = mobile ? 0.92 : 1.52
+    const homeX = mobile ? 0 : 1.48
+    const homeY = mobile ? 0.92 : 0.28
+    const homeZ = mobile ? -0.25 : 0.15
+    const homeScale = mobile ? 0.76 : 1.52
 
     // Screen 2: centered prominent sphere with subtle hover pull & dramatic dive through camera
     const screen2ZBase = mobile ? -0.68 : -0.52
@@ -412,25 +412,25 @@ function Network({
     const portalPullScale = boost * 0.14 * (1 - morph) * move
 
     const baseX = THREE.MathUtils.lerp(
-      mobile ? THREE.MathUtils.lerp(0.42, 0, move) : THREE.MathUtils.lerp(1.48, 0, move),
+      mobile ? THREE.MathUtils.lerp(0, 0, move) : THREE.MathUtils.lerp(1.48, 0, move),
       homeX,
       morph,
     )
     const baseY = THREE.MathUtils.lerp(
-      mobile ? THREE.MathUtils.lerp(1.05, 0, move) : THREE.MathUtils.lerp(0.28, 0, move),
+      mobile ? THREE.MathUtils.lerp(0.92, 0, move) : THREE.MathUtils.lerp(0.28, 0, move),
       homeY,
       morph,
     )
     const baseZ =
       THREE.MathUtils.lerp(
-        mobile ? THREE.MathUtils.lerp(-0.2, screen2ZBase, move) : THREE.MathUtils.lerp(0.15, screen2ZBase, move),
+        mobile ? THREE.MathUtils.lerp(-0.25, screen2ZBase, move) : THREE.MathUtils.lerp(0.15, screen2ZBase, move),
         homeZ,
         morph,
       ) + portalPullZ
     const baseScale =
       THREE.MathUtils.lerp(
         mobile
-          ? THREE.MathUtils.lerp(0.92, screen2ScaleBase, move)
+          ? THREE.MathUtils.lerp(0.76, screen2ScaleBase, move)
           : THREE.MathUtils.lerp(1.52, screen2ScaleBase, move),
         homeScale,
         morph,
@@ -441,10 +441,10 @@ function Network({
     const z = THREE.MathUtils.lerp(baseZ, 5.25, diveEase)
     const scale = THREE.MathUtils.lerp(baseScale, mobile ? 4.4 : 5.9, diveEase)
 
-    const portalOpacity = mobile ? 0.52 + boost * 0.28 : 0.72 + boost * 0.24
-    const settled = mobile ? THREE.MathUtils.lerp(0.2, portalOpacity, fade) : THREE.MathUtils.lerp(1, portalOpacity, fade)
+    const portalOpacity = mobile ? 0.65 + boost * 0.25 : 0.72 + boost * 0.24
+    const settled = mobile ? THREE.MathUtils.lerp(0.56, portalOpacity, fade) : THREE.MathUtils.lerp(1, portalOpacity, fade)
     const diveFade = dive > 0.72 ? 1 - smoothstep((dive - 0.72) / 0.28) : 1
-    const opacity = (mobile ? THREE.MathUtils.lerp(settled, 0.28, morph) : THREE.MathUtils.lerp(settled, 1, morph)) * diveFade
+    const opacity = (mobile ? THREE.MathUtils.lerp(settled, 0.35, morph) : THREE.MathUtils.lerp(settled, 1, morph)) * diveFade
 
     if (group.current) {
       group.current.rotation.x = 0.32 + motionState.current.tiltX
@@ -576,7 +576,7 @@ export function SphereScene({
     phase1Ref.current = phase1.get()
     phase2Ref.current = phase2.get()
 
-    const mobileQuery = window.matchMedia('(max-width: 800px)')
+    const mobileQuery = window.matchMedia('(max-width: 860px), (max-height: 620px)')
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const apply = () => {
       mobileRef.current = mobileQuery.matches

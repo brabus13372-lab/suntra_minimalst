@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { motion, useMotionValue, useMotionValueEvent, useTransform } from 'framer-motion'
+import { motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from 'framer-motion'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ConstructorPortal } from '../components/ConstructorPortal'
 import { Hero } from '../components/Hero'
@@ -105,6 +105,7 @@ function getIsNativeFlowViewport() {
 export function HomePage() {
   const location = useLocation()
   const navigate = useNavigate()
+  const prefersReducedMotion = useReducedMotion()
   const { darkProgress, setIsDark, resetChrome, menuOpen, registerGoToScreen } = useHomeChrome()
 
   const initialLocationState = location.state as HomeLocationState
@@ -540,6 +541,16 @@ export function HomePage() {
   })
 
   if (isNativeFlow) {
+    const ease = [0.22, 1, 0.36, 1] as const
+    const reveal = (delay = 0) =>
+      prefersReducedMotion
+        ? {}
+        : {
+            initial: { opacity: 0, y: 12 },
+            animate: { opacity: 1, y: 0 },
+            transition: { duration: 0.36, delay, ease },
+          }
+
     return (
       <div className="home-native">
         <main id="main-content">
@@ -557,27 +568,40 @@ export function HomePage() {
               </SphereErrorBoundary>
             </div>
             <div className="home-native-hero-inner">
-              <p className="hero-eyebrow">
+              <motion.p className="hero-eyebrow" {...reveal(0)}>
                 <span className="hero-eyebrow-dot" aria-hidden="true" />
                 ИИ-агенты для бизнеса
-              </p>
-              <h1>
+              </motion.p>
+              <motion.h1 {...reveal(0.05)}>
                 Автономные ИИ-агенты для вашего бизнеса.
                 <span>Suntra берёт рутину на себя.</span>
-              </h1>
-              <p className="hero-lead">
+              </motion.h1>
+              <motion.p className="hero-lead" {...reveal(0.1)}>
                 Проектируем и внедряем агентов под ваши процессы: они ведут переписку, звонки, встречи, документы, CRM и
                 отчётность — без расширения штата и потери качества.
-              </p>
-              <div className="hero-actions">
-                <button type="button" className="hero-btn-primary" onClick={handleDiscuss}>
+              </motion.p>
+              <motion.div className="hero-actions" {...reveal(0.15)}>
+                <motion.button
+                  type="button"
+                  className="hero-btn-primary"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                  onClick={handleDiscuss}
+                >
                   Обсудить задачу
                   <span className="btn-arrow" aria-hidden="true">
                     →
                   </span>
-                </button>
-              </div>
-              <div className="hero-metrics" aria-label="Ключевые показатели">
+                </motion.button>
+                <motion.button
+                  type="button"
+                  className="hero-btn-secondary"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                  onClick={() => scrollToScreen(1)}
+                >
+                  Конструктор
+                </motion.button>
+              </motion.div>
+              <motion.div className="hero-metrics" aria-label="Ключевые показатели" {...reveal(0.2)}>
                 <div className="hero-metric">
                   <span className="hero-metric-value">24/7</span>
                   <span className="hero-metric-label">без выходных и очередей</span>
@@ -590,26 +614,38 @@ export function HomePage() {
                   <span className="hero-metric-value">100%</span>
                   <span className="hero-metric-label">под ваши регламенты</span>
                 </div>
-              </div>
+              </motion.div>
             </div>
           </section>
 
           <section id="home-portal" className="home-native-portal noise-surface" aria-label="Конструктор агента">
-            <div className="portal-inner">
+            <motion.div
+              className="portal-inner portal-inner--native"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.42, ease }}
+            >
               <p className="portal-eyebrow mono">02 · ИНТЕРАКТИВНЫЙ КОНСТРУКТОР</p>
               <h2 className="portal-title">Соберите архитектуру своего агента</h2>
               <p className="portal-sub">
                 Каналы, база знаний, API-коннекторы, guardrails и живой тест-драйв в единой схеме.
               </p>
               <div className="portal-cta-wrap">
-                <button type="button" className="portal-btn" onClick={handleEnterConstructor}>
+                <span className="portal-orbit" aria-hidden="true" />
+                <motion.button
+                  type="button"
+                  className="portal-btn"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                  onClick={handleEnterConstructor}
+                >
                   <span className="portal-btn-label">Конструктор агента</span>
                   <span className="portal-btn-arrow btn-arrow" aria-hidden="true">
                     →
                   </span>
-                </button>
+                </motion.button>
               </div>
-            </div>
+            </motion.div>
           </section>
         </main>
         <Footer />

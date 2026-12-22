@@ -5,7 +5,8 @@ export function useLenis(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (motionQuery.matches) return
+    const touchOrMobileQuery = window.matchMedia('(pointer: coarse), (max-width: 860px)')
+    if (motionQuery.matches || touchOrMobileQuery.matches) return
 
     let lenis: Lenis | null = new Lenis({
       duration: 1.05,
@@ -19,6 +20,12 @@ export function useLenis(enabled: boolean) {
         cancelAnimationFrame(rafId)
         rafId = 0
       }
+    }
+
+    const destroyLenis = () => {
+      stopRaf()
+      lenis?.destroy()
+      lenis = null
     }
 
     const raf = (time: number) => {
@@ -41,24 +48,22 @@ export function useLenis(enabled: boolean) {
       }
     }
 
-    const onMotionChange = () => {
-      if (motionQuery.matches) {
-        stopRaf()
-        lenis?.destroy()
-        lenis = null
+    const onEnvChange = () => {
+      if (motionQuery.matches || touchOrMobileQuery.matches) {
+        destroyLenis()
       }
     }
 
     document.addEventListener('visibilitychange', onVisibilityChange)
-    motionQuery.addEventListener('change', onMotionChange)
+    motionQuery.addEventListener('change', onEnvChange)
+    touchOrMobileQuery.addEventListener('change', onEnvChange)
     startRaf()
 
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange)
-      motionQuery.removeEventListener('change', onMotionChange)
-      stopRaf()
-      lenis?.destroy()
-      lenis = null
+      motionQuery.removeEventListener('change', onEnvChange)
+      touchOrMobileQuery.removeEventListener('change', onEnvChange)
+      destroyLenis()
     }
   }, [enabled])
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Link, useNavigate } from 'react-router-dom'
 import { BrandLogo } from '../components/layout/BrandLogo'
 import { DialogsTab } from '../components/portal/DialogsTab'
@@ -329,32 +330,48 @@ export function PortalPage() {
 
       <main id="main-content" className="cab-main">
         <div className="cab-container">
-          <div role="tabpanel">
-            {activeTab === 'overview' && (
-              <OverviewTab
-                overview={overview}
-                awaitingDialogs={awaitingDialogs}
-                canControl={canControl}
-                isTogglingStatus={isTogglingStatus}
-                onToggleStatus={handleToggleStatus}
-                onOpenDialog={handleOpenDialog}
-                onOpenAllDialogs={handleOpenAllDialogs}
-              />
+          <AnimatePresence mode="wait" initial={false}>
+            {activeTab === 'overview' ? (
+              <motion.div
+                key="overview"
+                role="tabpanel"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <OverviewTab
+                  overview={overview}
+                  awaitingDialogs={awaitingDialogs}
+                  canControl={canControl}
+                  isTogglingStatus={isTogglingStatus}
+                  onToggleStatus={handleToggleStatus}
+                  onOpenDialog={handleOpenDialog}
+                  onOpenAllDialogs={handleOpenAllDialogs}
+                />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="dialogs"
+                role="tabpanel"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <DialogsTab
+                  dialogs={dialogs}
+                  feedbackItems={feedbackItems}
+                  canControl={canControl}
+                  focusedDialogId={focusedDialogId}
+                  onClearFocusedDialog={handleClearFocusedDialog}
+                  onResolveApproval={handleResolveApproval}
+                  onResumeAi={handleResumeAi}
+                  onSubmitFeedback={handleSubmitFeedback}
+                />
+              </motion.div>
             )}
-
-            {activeTab === 'dialogs' && (
-              <DialogsTab
-                dialogs={dialogs}
-                feedbackItems={feedbackItems}
-                canControl={canControl}
-                focusedDialogId={focusedDialogId}
-                onClearFocusedDialog={handleClearFocusedDialog}
-                onResolveApproval={handleResolveApproval}
-                onResumeAi={handleResumeAi}
-                onSubmitFeedback={handleSubmitFeedback}
-              />
-            )}
-          </div>
+          </AnimatePresence>
         </div>
       </main>
     </div>

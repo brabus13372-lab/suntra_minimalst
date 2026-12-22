@@ -163,7 +163,7 @@ export function ConstructorSimulation({
   useEffect(() => {
     if (viewMode !== 'dialogue') return
     const el = streamRef.current
-    if (!el) return
+    if (!el || el.scrollHeight <= el.clientHeight + 4) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const raf = window.requestAnimationFrame(() => {
       el.scrollTo({

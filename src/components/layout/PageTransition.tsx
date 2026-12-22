@@ -19,7 +19,7 @@ export function PageTransition({
       document.title = title
     }
     if (!location.hash) {
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
     }
   }, [title, location.hash])
 
